@@ -208,8 +208,10 @@ void GameApp::lobby(ImVec2 at, ImVec2 size) {
     const bool complete = std::all_of(collection.deck.begin(), collection.deck.end(), [](auto id) { return id != 0; });
     const bool ready = !pendingCommand && !offer && !number(c, "ruleRequest") &&
                        (!complete || (flag(c, "canPlay") && fixed <= affordable));
-    if (button("play", complete ? "Play" : "Complete deck", ImVec2(terms.x, ay), ImVec2(panel, 50 * scale), true,
-               ready)) {
+    const bool play = button("play", complete ? "Play" : "Complete deck", ImVec2(terms.x, ay),
+                             ImVec2(panel, 50 * scale), true, ready);
+    preferFocus();
+    if (play) {
         if (!complete) {
             tab = 1;
             deckSlot = -1;
@@ -530,6 +532,8 @@ std::pair<ImVec2, ImVec2> GameApp::table(const Json& data, ImVec2 at, ImVec2 siz
             ImGui::SetCursorScreenPos(hitAt);
             const bool hittable = hitSize.y > 0;
             const bool hit = hittable && ImGui::InvisibleButton("hand", hitSize, ImGuiButtonFlags_EnableNav);
+            // A controller starts on the chosen card, or the first one that can be played.
+            if (hittable && player == 0 && selectable && !demo && (h == selectedHand || !defaultFocus)) preferFocus();
             if (hit && selectable && !staticDemo) {
                 // A demo keeps its own selection: the Rules page can be open over a live
                 // table, whose chosen card is not the demo's to change.

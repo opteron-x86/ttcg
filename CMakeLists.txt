@@ -168,16 +168,17 @@ target_link_options(${PROJECT_NAME} PRIVATE /Brepro /DEBUG:FULL /OPT:REF /OPT:IC
 set(IMGUI_DIR "${CMAKE_CURRENT_SOURCE_DIR}/native/third_party/imgui")
 add_library(tessera_imgui STATIC
   ${IMGUI_DIR}/imgui.cpp ${IMGUI_DIR}/imgui_draw.cpp ${IMGUI_DIR}/imgui_tables.cpp ${IMGUI_DIR}/imgui_widgets.cpp
-  ${IMGUI_DIR}/backends/imgui_impl_win32.cpp ${IMGUI_DIR}/backends/imgui_impl_dx11.cpp)
+  ${IMGUI_DIR}/backends/imgui_impl_win32.cpp ${IMGUI_DIR}/backends/imgui_impl_dx11.cpp
+  native/src/NavItems.cpp)
 target_compile_definitions(tessera_imgui PRIVATE IMGUI_IMPL_WIN32_DISABLE_GAMEPAD)
 target_include_directories(tessera_imgui PUBLIC ${IMGUI_DIR} ${IMGUI_DIR}/backends)
-target_compile_definitions(tessera_imgui PUBLIC IMGUI_DEFINE_MATH_OPERATORS NOMINMAX WIN32_LEAN_AND_MEAN)
+target_compile_definitions(tessera_imgui PUBLIC IMGUI_DEFINE_MATH_OPERATORS IMGUI_ENABLE_TEST_ENGINE NOMINMAX WIN32_LEAN_AND_MEAN)
 foreach(option WEBP_BUILD_ANIM_UTILS WEBP_BUILD_CWEBP WEBP_BUILD_DWEBP WEBP_BUILD_GIF2WEBP WEBP_BUILD_IMG2WEBP WEBP_BUILD_VWEBP WEBP_BUILD_WEBPINFO WEBP_BUILD_EXTRAS WEBP_BUILD_LIBWEBPMUX)
  set(${option} OFF CACHE BOOL "" FORCE)
 endforeach()
 add_subdirectory(native/third_party/libwebp EXCLUDE_FROM_ALL)
 add_library(tessera_frontend STATIC
- native/src/App.cpp native/src/Skin.cpp native/src/CardFace.cpp native/src/Album.cpp native/src/Packs.cpp
+ native/src/App.cpp native/src/Navigation.cpp native/src/Skin.cpp native/src/CardFace.cpp native/src/Album.cpp native/src/Packs.cpp
  native/src/GameApp.cpp native/src/GameInspector.cpp native/src/GameAlbum.cpp native/src/GameJournal.cpp native/src/GameRules.cpp
  native/src/GameMatch.cpp native/src/GameSettings.cpp native/src/GameShop.cpp native/src/GameTournaments.cpp
  native/src/Assets.cpp native/src/Material.cpp native/src/RendererDX11.cpp)

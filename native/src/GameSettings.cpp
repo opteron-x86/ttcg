@@ -360,7 +360,7 @@ void GameApp::settings(ImVec2 at, ImVec2 size) {
             width, 18);
         ImGui::Dummy(ImVec2(0, 10 * scale));
         textBlock(
-            "On a controller, the D-pad or left stick moves focus and A selects. The right stick moves the cursor; A then clicks what is under it. Y inspects a card, X adds it to the deck, LB and RB switch tabs and B goes back.",
+            "On a controller, the D-pad or left stick moves focus and A selects. Y inspects a card, X adds it to the deck, LB and RB switch tabs and B goes back. The right stick scrolls, and turns a card being inspected.",
             width, 18);
     } else if (settingsPage == 2) {
         const auto& collectionState = member(state, "collection");

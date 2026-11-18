@@ -4,6 +4,7 @@
 #include "MatchAppearance.h"
 #include "InterfaceTheme.h"
 #include "Surface.h"
+#include "NavItems.h"
 #include <array>
 #include <string>
 #include <unordered_map>
@@ -177,6 +178,26 @@ protected:
     // Scales everything drawn since `firstVertex` about `centre`.
     void scaleVertices(int firstVertex, ImVec2 centre, ImVec2 factor);
     void trackInputDevice();
+    // D-pad, left stick and arrow-key focus, chosen by Navigation.cpp rather than ImGui.
+    std::vector<nav::Item> lastItems;
+    ImGuiDir pendingMove = ImGuiDir_None;
+    int pendingFrames = 0, focusMissing = 0;
+    ImGuiID defaultFocus = 0;
+    float bodyTop = 0; // Where a page starts below the title and tabs.
+    // Called after NewFrame before any item, and after the last item.
+    void beginNavigation();
+    void endNavigation();
+    bool moveFocus(ImGuiDir dir);
+    void focusItem(const nav::Item& item, bool reveal);
+    // The right stick scrolls the list that has the focus.
+    void padScroll();
+    // Marks the last item as where the controller's focus starts on this page.
+    void preferFocus() { defaultFocus = ImGui::GetItemID(); }
+    // Marks the last item as the chosen entry of a side list, which a sideways move
+    // into the list returns to instead of the entry that happens to lie nearest.
+    std::vector<ImGuiID> anchors, lastAnchors;
+    void navAnchor() { anchors.push_back(ImGui::GetItemID()); }
+    virtual bool navigationPaused() const { return false; }
     // Keycaps come from the player's ImGui Icons installation; a drawn cap stands in without one.
     float keyPrompt(const char* key, const char* pad, const char* label, ImVec2 at, bool* pressed = nullptr,
                     const char* id = nullptr);

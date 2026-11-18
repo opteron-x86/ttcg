@@ -5,6 +5,7 @@
 #include <imgui_impl_opengl3.h>
 #include "App.h"
 #include "../tests/GameTestAccess.h"
+#include "../skse/MenuInput.h"
 #include <array>
 #include <fstream>
 #include <iostream>
@@ -149,6 +150,11 @@ int runHost(const Options& o) {
     IMGUI_CHECKVERSION();
     ImGui::CreateContext();
     ImGui_ImplSDL2_InitForOpenGL(window, context);
+    // A controller goes through the same adapter as in Skyrim, so the preview navigates as the game does.
+    ImGui_ImplSDL2_SetGamepadMode(ImGui_ImplSDL2_GamepadMode_Manual, nullptr, 0);
+    skyrim::MenuInput pad;
+    pad.reset(false);
+    SDL_GameController* controller = nullptr;
     ImGui_ImplOpenGL3_Init("#version 330 core");
     {
         GLRenderer renderer;
@@ -171,6 +177,18 @@ int runHost(const Options& o) {
             const auto start = SDL_GetTicks64();
             SDL_Event event;
             while (SDL_PollEvent(&event)) {
+                if (event.type == SDL_CONTROLLERDEVICEADDED && !controller)
+                    controller = SDL_GameControllerOpen(event.cdevice.which);
+                else if (event.type == SDL_CONTROLLERDEVICEREMOVED && controller &&
+                         event.cdevice.which == SDL_JoystickInstanceID(SDL_GameControllerGetJoystick(controller))) {
+                    SDL_GameControllerClose(controller);
+                    controller = nullptr;
+                    pad.disconnect();
+                } else if (event.type == SDL_MOUSEMOTION) {
+                    pad.cursor(ImVec2(float(event.motion.x), float(event.motion.y)));
+                    pad.mouseMotion(float(event.motion.xrel), float(event.motion.yrel));
+                } else if (event.type == SDL_KEYDOWN)
+                    pad.keyboard(ImGuiKey_None, true);
                 ImGui_ImplSDL2_ProcessEvent(&event);
                 if (event.type == SDL_QUIT ||
                     (event.type == SDL_WINDOWEVENT && event.window.event == SDL_WINDOWEVENT_CLOSE))
@@ -183,6 +201,34 @@ int runHost(const Options& o) {
             }
             ImGui_ImplOpenGL3_NewFrame();
             ImGui_ImplSDL2_NewFrame();
+            if (controller) {
+                ImGui::GetIO().BackendFlags |= ImGuiBackendFlags_HasGamepad;
+                static constexpr std::pair<SDL_GameControllerButton, ImGuiKey> buttons[]{
+                    {SDL_CONTROLLER_BUTTON_A, ImGuiKey_GamepadFaceDown},
+                    {SDL_CONTROLLER_BUTTON_B, ImGuiKey_GamepadFaceRight},
+                    {SDL_CONTROLLER_BUTTON_X, ImGuiKey_GamepadFaceLeft},
+                    {SDL_CONTROLLER_BUTTON_Y, ImGuiKey_GamepadFaceUp},
+                    {SDL_CONTROLLER_BUTTON_DPAD_UP, ImGuiKey_GamepadDpadUp},
+                    {SDL_CONTROLLER_BUTTON_DPAD_DOWN, ImGuiKey_GamepadDpadDown},
+                    {SDL_CONTROLLER_BUTTON_DPAD_LEFT, ImGuiKey_GamepadDpadLeft},
+                    {SDL_CONTROLLER_BUTTON_DPAD_RIGHT, ImGuiKey_GamepadDpadRight},
+                    {SDL_CONTROLLER_BUTTON_LEFTSHOULDER, ImGuiKey_GamepadL1},
+                    {SDL_CONTROLLER_BUTTON_RIGHTSHOULDER, ImGuiKey_GamepadR1},
+                    {SDL_CONTROLLER_BUTTON_START, ImGuiKey_GamepadStart},
+                    {SDL_CONTROLLER_BUTTON_BACK, ImGuiKey_GamepadBack},
+                    {SDL_CONTROLLER_BUTTON_LEFTSTICK, ImGuiKey_GamepadL3},
+                    {SDL_CONTROLLER_BUTTON_RIGHTSTICK, ImGuiKey_GamepadR3}};
+                for (const auto& [button, key] : buttons)
+                    pad.gamepad(key, SDL_GameControllerGetButton(controller, button) ? 1.f : 0.f);
+                const auto axis = [&](SDL_GameControllerAxis a) {
+                    return float(SDL_GameControllerGetAxis(controller, a)) / 32767.f;
+                };
+                pad.gamepad(ImGuiKey_GamepadL2, axis(SDL_CONTROLLER_AXIS_TRIGGERLEFT));
+                pad.gamepad(ImGuiKey_GamepadR2, axis(SDL_CONTROLLER_AXIS_TRIGGERRIGHT));
+                // Skyrim reports up as positive.
+                pad.stick(true, axis(SDL_CONTROLLER_AXIS_LEFTX), -axis(SDL_CONTROLLER_AXIS_LEFTY));
+                pad.stick(false, axis(SDL_CONTROLLER_AXIS_RIGHTX), -axis(SDL_CONTROLLER_AXIS_RIGHTY));
+            }
             app.prepareFrame();
             ImGui::NewFrame();
             GameTestAccess::captureFrame(app, o);
@@ -225,6 +271,7 @@ int runHost(const Options& o) {
         renderer.release(backdrop);
         std::cout << "Native frames: " << frame << "; missing artwork: " << app.missingAssets() << '\n';
     }
+    if (controller) SDL_GameControllerClose(controller);
     ImGui_ImplOpenGL3_Shutdown();
     ImGui_ImplSDL2_Shutdown();
     ImGui::DestroyContext();

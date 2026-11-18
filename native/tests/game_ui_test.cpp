@@ -11,18 +11,6 @@ struct Hit {
     std::string label, window;
 };
 std::vector<Hit> hits;
-void ImGuiTestEngineHook_ItemAdd(ImGuiContext* ctx, ImGuiID id, const ImRect& rect, const ImGuiLastItemData*) {
-    if (id) hits.push_back({id, rect, {}, ctx->CurrentWindow ? ctx->CurrentWindow->Name : ""});
-}
-void ImGuiTestEngineHook_ItemInfo(ImGuiContext*, ImGuiID id, const char* label, ImGuiItemStatusFlags) {
-    for (auto i = hits.rbegin(); i != hits.rend(); ++i)
-        if (i->id == id) {
-            i->label = label;
-            break;
-        }
-}
-void ImGuiTestEngineHook_Log(ImGuiContext*, const char*, ...) {}
-const char* ImGuiTestEngine_FindItemDebugLabel(ImGuiContext*, ImGuiID) { return ""; }
 namespace {
 void require(bool value, const char* error) {
     if (!value) throw std::runtime_error(error);
@@ -58,6 +46,16 @@ int main(int argc, char** argv) {
         io.ConfigFlags |= ImGuiConfigFlags_NavEnableKeyboard | ImGuiConfigFlags_NavEnableGamepad;
         io.BackendFlags |= ImGuiBackendFlags_HasGamepad | ImGuiBackendFlags_RendererHasTextures;
         GImGui->TestEngineHookItems = true;
+        preview::nav::addObserver = [](ImGuiContext* ctx, ImGuiID id, const ImRect& rect, const ImGuiLastItemData*) {
+            hits.push_back({id, rect, {}, ctx->CurrentWindow ? ctx->CurrentWindow->Name : ""});
+        };
+        preview::nav::labelObserver = [](ImGuiID id, const char* label) {
+            for (auto i = hits.rbegin(); i != hits.rend(); ++i)
+                if (i->id == id) {
+                    i->label = label;
+                    break;
+                }
+        };
         Renderer renderer;
         preview::Options o;
         o.tesseraRoot = argv[1];
@@ -220,8 +218,8 @@ int main(int argc, char** argv) {
                 io.AddKeyEvent(ImGuiKey_Escape, false);
                 frame();
             }
-            // Exercise the Skyrim input adapter against actual controls, including
-            // the cursor that Skyrim moves independently of ImGui's gamepad keys.
+            // Exercise the Skyrim input adapter against actual controls. A controller only
+            // moves the focus; Skyrim's cursor position counts once the mouse is used.
             load("album", "cards");
             {
                 preview::skyrim::MenuInput input;
@@ -242,25 +240,28 @@ int main(int argc, char** argv) {
                 app.receive(s.dump());
                 padFrame();
                 const auto target = bounds("card", 1).GetCenter();
-                const auto cardHit =
-                    std::find_if(hits.begin(), hits.end(), [&](const Hit& h) { return matches(h, "card"); });
-                auto* catalog = ImGui::FindWindowByName(cardHit->window.c_str());
-                ImGui::FocusWindow(catalog);
-                ImGui::SetFocusID(cardHit->id, catalog);
+                const auto focusFirstCard = [&] {
+                    const auto cardHit =
+                        std::find_if(hits.begin(), hits.end(), [&](const Hit& h) { return matches(h, "card"); });
+                    auto* catalog = ImGui::FindWindowByName(cardHit->window.c_str());
+                    ImGui::FocusWindow(catalog);
+                    ImGui::SetFocusID(cardHit->id, catalog);
+                    return cardHit->id;
+                };
+                const auto first = focusFirstCard();
                 input.cursor(target);
                 input.stick(false, .8f, 0);
-                input.gamepad(ImGuiKey_GamepadFaceDown, 1);
                 padFrame();
-                input.gamepad(ImGuiKey_GamepadFaceDown, 0);
-                padFrame();
+                require(!input.pointerMode() && !ImGui::IsMousePosValid() && GImGui->NavId == first,
+                        "The right stick aimed Skyrim's cursor");
+                require(ImGui::IsKeyDown(ImGuiKey_GamepadRStickRight), "The right stick is not passed on");
                 input.stick(false, 0, 0);
-                input.cursor({target.x + 2, target.y});
-                padFrame();
-                require(preview::GameTestAccess::padPrompts(app), "Right-stick cursor selected mouse prompts");
+                padKey(ImGuiKey_GamepadFaceDown);
+                require(preview::GameTestAccess::padPrompts(app), "Pad A selected mouse prompts");
                 const int clicked = preview::GameTestAccess::inspected(app);
                 padKey(ImGuiKey_GamepadFaceUp);
                 require(preview::GameTestAccess::inspecting(app) && preview::GameTestAccess::inspected(app) == clicked,
-                        "Cursor A and Y targeted different cards");
+                        "A and Y targeted different cards");
                 padKey(ImGuiKey_GamepadFaceRight);
                 require(!preview::GameTestAccess::inspecting(app) && !command("close"),
                         "B closed the album along with its inspector");
@@ -271,21 +272,24 @@ int main(int argc, char** argv) {
                 require(preview::GameTestAccess::padPrompts(app), "Neutral input changed prompt device");
                 input.mouseMotion(3, 0);
                 padFrame();
-                require(!preview::GameTestAccess::padPrompts(app), "Physical mouse did not restore mouse prompts");
-                input.stick(false, .7f, 0);
-                input.gamepad(ImGuiKey_GamepadFaceDown, 1);
+                require(!preview::GameTestAccess::padPrompts(app) && ImGui::IsMousePosValid(),
+                        "Physical mouse did not restore the pointer and mouse prompts");
+                // The left stick steps the focus as the D-pad does.
+                focusFirstCard();
                 padFrame();
-                require(io.MouseDown[0], "Controller A did not begin a pointer click");
-                input.stick(true, 0, -.8f);
+                input.stick(true, .9f, .1f);
                 padFrame();
-                require(!io.MouseDown[0] && !input.pointerMode(), "Left-stick navigation retained a pointer drag");
-                input.gamepad(ImGuiKey_GamepadFaceDown, 1);
+                require(ImGui::IsKeyDown(ImGuiKey_GamepadDpadRight) && !input.pointerMode(),
+                        "The left stick did not hold a direction");
+                input.stick(true, .45f, 0);
                 padFrame();
-                require(!io.MouseDown[0] && !ImGui::IsKeyDown(ImGuiKey_GamepadFaceDown),
-                        "Held A activated again when changing modes");
-                input.gamepad(ImGuiKey_GamepadFaceDown, 0);
+                require(ImGui::IsKeyDown(ImGuiKey_GamepadDpadRight), "The left stick let go above its release point");
                 input.stick(true, 0, 0);
                 padFrame();
+                padFrame();
+                require(!ImGui::IsKeyDown(ImGuiKey_GamepadDpadRight) && GImGui->NavId != first &&
+                            preview::GameTestAccess::padPrompts(app),
+                        "The left stick did not move the focus");
                 input.keyboard(ImGuiKey_Space, true);
                 padFrame();
                 require(!preview::GameTestAccess::padPrompts(app), "Keyboard did not restore keyboard prompts");
@@ -293,13 +297,12 @@ int main(int argc, char** argv) {
                 input.cursor(target);
                 padFrame();
                 require(!ImGui::IsMousePosValid(), "Polled cursor stole keyboard navigation focus");
-                input.stick(false, .7f, 0);
                 input.gamepad(ImGuiKey_GamepadFaceDown, 1);
                 padFrame();
                 input.disconnect();
                 padFrame();
-                require(!io.MouseDown[0] && !preview::GameTestAccess::padPrompts(app),
-                        "Disconnect retained a controller click or controller prompts");
+                require(!ImGui::IsKeyDown(ImGuiKey_GamepadFaceDown) && !preview::GameTestAccess::padPrompts(app),
+                        "Disconnect retained a controller press or controller prompts");
                 // A dropdown consumes B before the app draws the underlying screen.
                 load("album", "appearance");
                 click("##theme");
@@ -312,10 +315,11 @@ int main(int argc, char** argv) {
                 // Moving between a scrolling panel and its parent needs no extra
                 // A/B presses to enter or exit the panel.
                 load("album", "cards");
-                auto first = std::find_if(hits.begin(), hits.end(), [&](const Hit& h) { return matches(h, "card"); });
-                catalog = ImGui::FindWindowByName(first->window.c_str());
+                auto firstCard =
+                    std::find_if(hits.begin(), hits.end(), [&](const Hit& h) { return matches(h, "card"); });
+                auto* catalog = ImGui::FindWindowByName(firstCard->window.c_str());
                 ImGui::FocusWindow(catalog);
-                ImGui::SetFocusID(first->id, catalog);
+                ImGui::SetFocusID(firstCard->id, catalog);
                 padKey(ImGuiKey_GamepadDpadUp);
                 require(GImGui->NavWindow != catalog, "D-pad cannot leave the card grid for its filters");
                 io.ClearInputKeys();
@@ -496,8 +500,7 @@ int main(int argc, char** argv) {
                         "Restarting the demo dropped the card chosen in the live match");
             }
             {
-                // With the right-stick cursor showing, X adds the card under it, not
-                // the one the D-pad last focused.
+                // X adds the focused card to the deck.
                 load("album", "decks");
                 click("card", 1);
                 const int under = preview::GameTestAccess::inspected(app);
@@ -506,37 +509,28 @@ int main(int argc, char** argv) {
                 commands.clear();
                 preview::skyrim::MenuInput input;
                 input.reset(true);
-                input.cursor(bounds("card", 1).GetCenter());
-                input.stick(false, .8f, 0);
+                // The host clears the mouse along with the reset.
+                io.AddMousePosEvent(-FLT_MAX, -FLT_MAX);
+                input.cursor(bounds("card", 0).GetCenter());
+                {
+                    int ordinal = 1;
+                    for (const auto& h : hits)
+                        if (matches(h, "card") && ordinal-- == 0) {
+                            auto* window = ImGui::FindWindowByName(h.window.c_str());
+                            ImGui::FocusWindow(window);
+                            ImGui::SetFocusID(h.id, window);
+                            break;
+                        }
+                }
                 app.inputDevice(input.controller());
-                frame();
                 frame();
                 input.gamepad(ImGuiKey_GamepadFaceLeft, 1);
                 frame();
                 input.gamepad(ImGuiKey_GamepadFaceLeft, 0);
                 frame();
                 frame();
-                require(preview::GameTestAccess::inspected(app) == under,
-                        "X in cursor mode acted on the focused card, not the one under the cursor");
-                // In the inspector the right stick turns the card and leaves the cursor mode alone.
-                input.stick(false, 0, 0);
-                input.stick(true, 0, -.8f);
-                frame();
-                require(!input.pointerMode(), "Left stick did not return to navigation");
-                input.stick(true, 0, 0);
-                input.turning(true);
-                input.stick(false, .9f, 0);
-                frame();
-                require(ImGui::IsKeyDown(ImGuiKey_GamepadRStickRight) && !ImGui::IsKeyDown(ImGuiKey_GamepadRStickLeft),
-                        "Right stick is not passed on while a card is inspected");
-                require(!input.pointerMode(), "Turning a card switched to the cursor");
-                input.turning(false);
-                frame();
-                require(!ImGui::IsKeyDown(ImGuiKey_GamepadRStickRight), "Right stick stayed held after the inspector");
-                input.stick(false, .9f, 0);
-                frame();
-                require(!ImGui::IsKeyDown(ImGuiKey_GamepadRStickRight) && input.pointerMode(),
-                        "Right stick does not aim the cursor outside the inspector");
+                require(preview::GameTestAccess::inspected(app) == under, "X did not act on the focused card");
+                require(!GImGui->NavWindowingTarget, "Holding X began ImGui's window switching");
                 input.disconnect();
                 io.ClearInputKeys();
                 io.ClearInputMouse();

@@ -113,7 +113,7 @@ namespace preview::skyrim {
 constexpr char menuName[]="TesseraMenu";
 FOREIGN_MENU
 struct Host {
- struct State {Session session;std::atomic<HWND> window{1};bool ownsFocus=true,clearInput=false,closeQueued=false;std::atomic<bool> wantsText{false},cursorRefreshQueued{false};std::uint64_t cursorLogToken=0;unsigned cursorLogCount=0;} storage;
+ struct State {Session session;std::atomic<HWND> window{1};bool ownsFocus=true,clearInput=false,closeQueued=false;std::atomic<bool> wantsText{false},cursorRefreshQueued{false},cursorWanted{true};std::uint64_t cursorLogToken=0;unsigned cursorLogCount=0;} storage;
  State* state=&storage;bool pause=true;int interruptions=0;
  static Host& get(){static Host host;return host;}
  bool pauses()const{return pause;}
@@ -187,6 +187,11 @@ int main(){
  // Recover when the game cursor menu itself disappears, deduplicating frames.
  cursorMenu->open=false;ui->gameCursorVisible=false;host.draw();host.draw();
  assert(tasks->pending.size()==1);flush();onlyGameCursor();
+ // While the controller is in use the game cursor is hidden, once, and the mouse brings it back.
+ host.storage.cursorWanted=false;host.refreshCursor();flush();assert(!cursorMenu->open);
+ for(int frame=0;frame<30;++frame)host.draw();
+ assert(tasks->pending.empty()&&queue->messages.empty()&&!cursorMenu->open&&REX::W32::calls==0);
+ host.storage.cursorWanted=true;host.draw();host.draw();assert(tasks->pending.size()==1);flush();onlyGameCursor();
  auto other=std::make_shared<RE::IMenu>();other->menuFlags.set(RE::UI_MENU_FLAGS::kUsesMenuContext);ui->menuStack.push_back(other);
  assert(host.interaction()==Interaction::lost);host.refreshCursor();flush();assert(queue->messages.empty()&&REX::W32::calls==0);
  ui->menuStack.pop_back();menu->open=false;assert(host.interaction()==Interaction::lost);menu->open=true;
@@ -197,7 +202,7 @@ int main(){
  assert(!ui->gameCursorVisible&&!cursorMenu->open&&REX::W32::count==0&&REX::W32::calls==0&&host.interaction()==Interaction::hidden);
  REX::W32::count=cursor->data.showCursorCount=-3;
  host.storage.session.open();menu->ProcessMessage(show);menu->open=true;flush();onlyGameCursor();
- std::cout<<"Native cursor ownership: game sprite only, desktop untouched, no repeated recovery, deferred open, console, controller callbacks, Alt-Tab and stale work passed\n";
+ std::cout<<"Native cursor ownership: game sprite only, desktop untouched, no repeated recovery, deferred open, console, controller callbacks, hidden while the pad is used, Alt-Tab and stale work passed\n";
 }
 '''
 code = code.replace('FOREIGN_MENU', section(host, 'bool foreignMenu(', '\n}\nstruct Host::State'))

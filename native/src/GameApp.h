@@ -124,9 +124,9 @@ public:
     void reset();
     void escape() { escapeRequested = true; }
     void prepareFrame();
-    // The inspector is open, where the right stick turns the card.
-    bool turningCard() const { return inspecting; }
     void draw() override;
+    void drawFrame();
+    bool navigationPaused() const override { return capturing(); }
     void captureKey(unsigned scan, unsigned modifiers);
     bool capturing() const { return !label(member(state, "settings"), "capturing").empty(); }
     const Json& snapshot() const { return state; }

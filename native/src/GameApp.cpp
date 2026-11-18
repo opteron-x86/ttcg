@@ -275,6 +275,8 @@ bool GameApp::chapter(const std::string& id, const std::string& title, ImVec2 at
                       const std::string& detail, float trailing, int marker) {
     ImGui::SetCursorScreenPos(at);
     const bool hit = ImGui::InvisibleButton(id.c_str(), size, ImGuiButtonFlags_EnableNav);
+    // Leaving the page sideways returns to the chosen entry of its list.
+    if (active) navAnchor();
     auto* d = ImGui::GetWindowDrawList();
     const bool hover = ImGui::IsItemHovered() || ImGui::IsItemFocused();
     if (active || hover) {
@@ -675,6 +677,12 @@ void GameApp::prepareFrame() {
 }
 
 void GameApp::draw() {
+    beginNavigation();
+    drawFrame();
+    padScroll();
+    endNavigation();
+}
+void GameApp::drawFrame() {
     if (resetPopups) {
         if (ImGui::IsPopupOpen(nullptr, ImGuiPopupFlags_AnyPopupId | ImGuiPopupFlags_AnyPopupLevel))
             ImGui::ClosePopupToLevel(0, true);
@@ -735,6 +743,7 @@ void GameApp::draw() {
         !ImGui::IsPopupOpen(nullptr, ImGuiPopupFlags_AnyPopupId | ImGuiPopupFlags_AnyPopupLevel))
         closeView();
     ImVec2 body = at + ImVec2(0, 70 * scale), size(width, frameSize.y - 116 * scale);
+    bodyTop = body.y;
     const auto page = label(state, "screen"), phase = label(state, "phase");
     // The skin keeps a strip along the bottom for key prompts.
     const float promptBar = 30 * scale;

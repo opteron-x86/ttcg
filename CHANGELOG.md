@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased
+
+- Controller focus moves to the control in the direction pressed, on every page and dialog. Arrow keys move the same way.
+- Fixed the D-pad not reaching the deck slots and deck buttons from the deck editor's card grid.
+- Fixed the D-pad not reaching the shop's Buy, Sell and Buy back buttons.
+- Fixed Up and Down on the board jumping into the hands.
+- Fixed the left stick not moving the focus.
+- Fixed Y on a slider opening text entry, and holding X opening window switching.
+- A page always has a focused control while the controller is in use.
+- The right stick scrolls instead of moving Skyrim's cursor. The cursor is hidden while the controller is in use.
+
 ## 0.34.0
 
 - Removed the lobby's starting-player announcement and the duplicate Leave control in the result dialog.

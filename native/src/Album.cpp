@@ -39,6 +39,7 @@ void App::cardGrid(ImVec2 at, ImVec2 size, bool changed) {
                     selectedFoil = foil;
                     selectedPack = -1;
                 }
+                if (id == selected && foil == selectedFoil) preferFocus();
                 const bool twice = ImGui::IsItemHovered() && ImGui::IsMouseDoubleClicked(0);
                 const bool held = ImGui::IsItemFocused();
                 // In the deck editor a double click, Enter or X puts the card straight into the deck.

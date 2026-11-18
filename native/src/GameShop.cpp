@@ -108,6 +108,7 @@ void GameApp::shop(ImVec2 at, ImVec2 size) {
                     shopSelected = id;
                     shopQuantity = 1;
                 }
+                if (shopSelected == id) preferFocus();
                 if (inspectRequested()) inspectCard(id);
                 displayCard(id, pos, ImVec2(w, h),
                             shopSelected == id || (ImGui::IsItemFocused() && ImGui::GetIO().NavVisible), -1,

@@ -67,14 +67,16 @@ Skins follow Skyrim's interface mods: Skyrim, Oathvein, Vel'dun, Norden, Edge, U
 |---|---|
 | Move focus | D-pad or left stick |
 | Select, play a card | A |
-| Move the cursor | Right stick; A then clicks what is under it |
 | Inspect a card | Y |
+| Scroll a list or page | Right stick |
 | Turn the inspected card | Right stick |
 | Add a card to the deck | X |
 | Switch tabs | LB and RB |
 | Back, close | B |
 
 Esc or B first lets go of whatever is in progress: a card being dragged, a slider being adjusted or an open list. Press it again to go back.
+
+The controller moves the focus only; Skyrim's cursor is hidden while it is in use and comes back when the mouse moves. Focus goes to the control in the direction pressed, and moving sideways out of a page returns to the entry chosen in its list.
 
 The album, shop, match setup and match have separate pause settings. Leaving a game unpaused lets Skyrim continue while the interface is open. An interruption can close the interface; return to the opponent or tournament host to resume a saved match.
 

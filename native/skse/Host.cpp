@@ -57,6 +57,8 @@ struct Host::State {
     unsigned cursorLogCount = 0;
     std::atomic<bool> closeQueued{false}, clearInput{true}, resetRenderer{false}, wantsText{false}, gamepad{false},
         cursorRefreshQueued{false};
+    // Skyrim's cursor shows for the mouse and keyboard, and hides while the pad is in use.
+    std::atomic<bool> cursorWanted{true};
     std::atomic<HWND> window{nullptr};
     struct Input {
         enum Kind { key, character, mouse, motion, wheel, analog, stick, capture } kind;
@@ -220,9 +222,12 @@ void Host::refreshCursor() {
         auto* ui = RE::UI::GetSingleton();
         auto* queue = RE::UIMessageQueue::GetSingleton();
         if (!ui || !queue) return;
-        const bool open = ui->IsMenuOpen(RE::CursorMenu::MENU_NAME);
-        queue->AddMessage(RE::CursorMenu::MENU_NAME, open ? RE::UI_MESSAGE_TYPE::kUpdate : RE::UI_MESSAGE_TYPE::kShow,
-                          nullptr);
+        const bool open = ui->IsMenuOpen(RE::CursorMenu::MENU_NAME), wanted = s.cursorWanted;
+        if (wanted)
+            queue->AddMessage(RE::CursorMenu::MENU_NAME,
+                              open ? RE::UI_MESSAGE_TYPE::kUpdate : RE::UI_MESSAGE_TYPE::kShow, nullptr);
+        else if (open)
+            queue->AddMessage(RE::CursorMenu::MENU_NAME, RE::UI_MESSAGE_TYPE::kHide, nullptr);
         // Cursor Menu owns Skyrim's rendered pointer. MenuCursor's visibility
         // setter calls Win32 ShowCursor and would expose a second desktop arrow.
         if (s.cursorLogToken != token) {
@@ -230,7 +235,8 @@ void Host::refreshCursor() {
             s.cursorLogCount = 0;
         }
         if (s.cursorLogCount++ < 3)
-            SKSE::log::info("Native cursor menu recovery: session {}, menu was open {}", token, open);
+            SKSE::log::info("Native cursor menu recovery: session {}, menu was open {}, wanted {}", token, open,
+                            wanted);
     });
 }
 void Host::releaseTextInput() {
@@ -309,7 +315,7 @@ void Host::draw() {
         return;
     }
     const bool inputActive = mode == Interaction::active;
-    if (inputActive && !RE::UI::GetSingleton()->IsMenuOpen(RE::CursorMenu::MENU_NAME)) refreshCursor();
+    if (inputActive && RE::UI::GetSingleton()->IsMenuOpen(RE::CursorMenu::MENU_NAME) != s.cursorWanted) refreshCursor();
     if (!inputActive) {
         discardInput();
         if (s.wantsText.exchange(false)) {
@@ -405,7 +411,6 @@ void Host::draw() {
             g.input.cursor({c.cursorPosX * sx, c.cursorPosY * sy});
         } else
             g.input.cursor({-FLT_MAX, -FLT_MAX});
-        g.input.turning(g.app->turningCard());
         for (const auto& event : input) {
             if (!inputActive || event.token != token) continue;
             switch (event.kind) {
@@ -425,6 +430,7 @@ void Host::draw() {
             }
         }
         g.app->inputDevice(g.input.controller());
+        if (const bool wanted = !g.input.controller(); s.cursorWanted.exchange(wanted) != wanted) refreshCursor();
         g.app->prepareFrame();
         ImGui::NewFrame();
         frameStarted = true;

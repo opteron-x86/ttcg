@@ -27,8 +27,9 @@ For collection recovery, use a separate development save and retain a copy befor
 
 With a physical controller (the automated tests drive the same input path, but not a real pad):
 
-- D-pad and left stick move focus on every page; A selects; B goes back once per press and never closes Tessera while a list is open, a slider is being adjusted or a card is being dragged.
-- The right stick moves the cursor; A then clicks and drags what is under it, Y inspects it and X adds it to the deck.
+- D-pad and left stick move focus on every page, to the control in the direction pressed: up and down the board's columns and the hand, from the deck grid to the slots, from the shop's card to Buy or Sell. A selects; B goes back once per press and never closes Tessera while a list is open, a slider is being adjusted or a card is being dragged.
+- Every page opens with something focused; after a tab change, a played card or a closed dialog, the focus is back on the page.
+- Skyrim's cursor is hidden while the pad is in use and returns when the mouse moves. The right stick scrolls long lists and pages.
 - In the inspector the right stick turns the card.
 - LB and RB step through the album's tabs and the shop's Buy, Sell and Buy back.
 - Choose a custom control colour with the swatches, and a foil upgrade from the grid, without touching the mouse.

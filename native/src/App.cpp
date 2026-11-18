@@ -83,6 +83,8 @@ App::App(Renderer& r, const Options& o) : renderer(r), options(o), assets(r, o.t
     io.IniFilename = nullptr;
     io.LogFilename = nullptr;
     io.ConfigFlags |= ImGuiConfigFlags_NavEnableKeyboard | ImGuiConfigFlags_NavEnableGamepad;
+    // Navigation.cpp chooses where the focus moves from every item ImGui reports.
+    GImGui->TestEngineHookItems = true;
     const auto loadFont = [&](const char* file, float sizeScale = 1.f) {
         const auto path =
             (o.hosted ? o.tesseraRoot / "TesseraUI/fonts" / file : o.previewRoot / "assets/fonts" / file).u8string();
