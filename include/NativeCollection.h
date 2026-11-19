@@ -2,7 +2,6 @@
 #include "Campaign.h"
 #include "TournamentPresentation.h"
 #include "VendorDistribution.h"
-#include "EngineContainer.h"
 #include "RuleCulture.h"
 #include "WorldAccess.h"
 #include "WorldIdentity.h"
@@ -346,7 +345,7 @@ inline void payPlayerGold() {
     Bank bank(0);
     ttcg::payGoldCredit(saved.goldCredit, [&](int owed) { return bank.change(0, 0, owed); });
 }
-void initForms(bool distributeVendorPacks = true);
+void initForms();
 void seedOpponent(RE::Actor* actor);
 void syncProgression(ttcg::NpcSyncTiming* timing = nullptr);
 unsigned tournamentLetterID(RE::TESObjectBOOK* book);

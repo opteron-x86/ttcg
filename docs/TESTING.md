@@ -8,7 +8,7 @@
 
 Test with an ordinary play save and a separate development save:
 
-- Load a save made before installing Tessera. Die and let the game reload at least three times, then manually reload without dying. Repeat after visiting a general-goods merchant; check that packs appear and an album can be purchased. Run this on Skyrim 1.7.104 as well as 1.6.1170.
+- Load a save made before installing Tessera. Die and let the game reload at least three times, then manually reload without dying. Repeat after visiting a general-goods merchant; with SkyPatcher installed, check that packs appear and an album can be purchased. Without SkyPatcher, Settings > Gameplay says merchants have no packs. Run this on Skyrim 1.7.104 as well as 1.6.1170.
 - Load an older Tessera save with merchant albums still in inventory. Confirm those albums are removed, other stock remains, and packs return at the normal merchant restock.
 - Buy an album, open it, change decks and reload the save.
 - Start and finish a match, inspect cards, settle the result and resume an interrupted game.
@@ -54,24 +54,6 @@ Desktop previews, the native tests and the Wine probes do not replace these chec
 
 ## Merchant inventory crash isolation
 
-The first `noInit` cleanup candidate still crashed during the reporter's death/reload test on 1.7.104. The new crash log's DLL fingerprint matches the CI candidate, and the stack still passes through leveled-inventory initialization and scrap-heap cleanup. The cause remains unconfirmed.
+Tessera no longer changes merchant chests. SkyPatcher adds the pack roll to the chests listed in `SKSE/Plugins/SkyPatcher/container/Tessera TCG/Tessera TCG.esp.ini`, and `TTCG.log` says on the first load how many general-goods chests carry it: `Card packs: N of M general-goods chest bases stock them`.
 
-Since then the pack roll is added to chest bases by the game's own routine, not CommonLib's `TESContainer::AddObjectToContainer`. SkyPatcher changed to the same routine after crashes from leveled lists added to containers (see `docs/roadmap.md`, phase 2). `TTCG.log` reports one of:
-
-- `Vendor pack injection: enabled`, followed by `packs added to N of M container bases`;
-- `Vendor pack injection: disabled (diagnostic)` when `VendorPackInjection=0`;
-- `Vendor pack injection: unavailable on this game version` when the routine isn't found or doesn't begin as expected. Merchants then stock no packs, and Settings > Gameplay says so.
-
-Ask for this line with any crash report. The steps below still isolate the injection.
-
-Install the diagnostic DLL as a separate mod after the Tessera Main installation. Keep Card Art enabled as its own mod. Set the following in the effective `Data/SKSE/Plugins/TTCG.ini`:
-
-```ini
-[Diagnostics]
-Enabled=1
-VendorPackInjection=0
-```
-
-Restart Skyrim completely and confirm `TTCG.log` says `Vendor pack injection: disabled (diagnostic)`. Load the original pre-Tessera save, repeat at least five death/reload cycles, and try manual reloads. Existing packs can remain; untouched merchant chests will not receive Tessera pack rolls in this mode. Seller dialogue and the rest of Tessera remain active.
-
-Repeat with `VendorPackInjection=1` using the same diagnostic DLL, the same original save, and a full process restart. Preserve `TTCG.log`, `skse64.log`, and any crash log from each mode, along with the death/reload count and whether an album or shop was opened. If disabled mode passes while enabled mode crashes, that narrows the investigation to vendor pack injection; it does not establish the underlying defect.
+Ask for this line, SkyPatcher's version and any crash log with a crash report. To take packs out of the picture, delete the SkyPatcher file above (or set `iEnableContainerPatching=0` in `SkyPatcher.ini`), restart Skyrim and repeat the reloads. The line then reads `Card packs: 0 of M`, Settings > Gameplay says merchants have no packs, and the rest of Tessera stays active.

@@ -11,6 +11,10 @@
 - A page always has a focused control while the controller is in use.
 - The right stick scrolls instead of moving Skyrim's cursor. The cursor is hidden while the controller is in use.
 - With `[Diagnostics] Enabled=1`, TTCG.log records where each controller press moves the focus.
+- Card packs reach merchants through SkyPatcher, which is now needed for merchants to stock packs. Tessera no longer changes merchant chests.
+- Packs are stocked by the general-goods merchants of Skyrim and its DLC. A mod-added merchant needs a SkyPatcher line; see Albums and packs.
+- Removed `[Diagnostics] VendorPackInjection`.
+- Settings > Gameplay says when no merchant stocks packs.
 
 ## 0.34.0
 

@@ -1,17 +1,15 @@
 #pragma once
-#include "PackStock.h"
 #include <algorithm>
-#include <functional>
 #include <set>
+#include <string_view>
 #include <vector>
 namespace vendors {
-// Adds the pack roll to a chest base; see PackStock.h for how. Empty when packs are off.
-using AddPackRoll = std::function<bool(RE::TESObjectCONT*, RE::TESLevItem*)>;
-inline PackStock packStock = PackStock::On;
-// Chest bases that should carry the roll, and how many do.
-inline unsigned packChests = 0, packsStocked = 0;
 inline std::vector<RE::TESFaction*> factions;
 inline std::vector<RE::TESObjectREFR*> albumContainers;
+// General-goods chest bases that no other kind of vendor uses. SkyPatcher adds the
+// pack roll to them (SKSE/Plugins/SkyPatcher/container/Tessera TCG); Tessera only reads.
+inline std::vector<RE::TESObjectCONT*> packChests;
+inline RE::TESLevItem* packRoll{};
 inline RE::TESFaction* generalGoodsRole{};
 inline RE::TESFaction* albumSeller{};
 // The vanilla role is a static dialogue fallback; mod service factions are
@@ -53,6 +51,7 @@ template <class Change> unsigned removeLegacyAlbums(RE::TESBoundObject* album, C
 // Classify service factions by their actual buying categories, including mod
 // factions. General goods must accept weapons, armor, books and household goods.
 // This excludes food-only inns and specialist shops without naming any NPC.
+// tools/build-skypatcher-packs.py applies the same rule to the official masters.
 inline bool generalGoods(RE::TESFaction* faction) {
     if (!faction || !faction->IsVendor()) return false;
     const auto& data = faction->vendorData;
@@ -71,24 +70,30 @@ inline bool eligible(RE::Actor* actor) {
         if (actor->IsInFaction(faction)) return true;
     return false;
 }
-inline void initialize(const char* plugin, const AddPackRoll& addPackRoll, bool distributePacks = true) {
+// How many general-goods chest bases carry the pack roll. Ask once every plugin has
+// handled kDataLoaded, since SkyPatcher patches then.
+inline unsigned packsStocked() {
+    if (!packRoll) return 0;
+    return unsigned(std::ranges::count_if(packChests, [](auto base) { return base->GetObjectCount(packRoll) > 0; }));
+}
+// What Settings tells the player when no merchant has packs to sell.
+inline constexpr std::string_view packNotice(unsigned stocked) {
+    return stocked ? std::string_view{}
+                   : "Merchants don't stock card packs. Tessera's packs reach them through SkyPatcher: install it, "
+                     "and keep iEnableContainerPatching on in SkyPatcher.ini.";
+}
+inline void initialize(const char* plugin) {
     static bool initialized = false;
     if (initialized) return;
     auto data = RE::TESDataHandler::GetSingleton();
     generalGoodsRole = RE::TESForm::LookupByID<RE::TESFaction>(0x51599);
     albumSeller = data->LookupForm<RE::TESFaction>(0x882, plugin);
-    auto roll = data->LookupForm<RE::TESLevItem>(0x880, plugin);
+    packRoll = data->LookupForm<RE::TESLevItem>(0x880, plugin);
     auto keyword = data->LookupForm<RE::BGSKeyword>(0x881, plugin);
-    if (!roll || !keyword) {
+    if (!packRoll || !keyword) {
         SKSE::log::error("Missing vendor pack records");
         return;
     }
-    packStock = packStockFor(distributePacks, static_cast<bool>(addPackRoll));
-    SKSE::log::info("Vendor pack injection: {}", packStock == PackStock::On ? "enabled"
-                                                 : packStock == PackStock::SwitchedOff
-                                                     ? "disabled (diagnostic)"
-                                                     : "unavailable on this game version");
-    SKSE::log::debug("Vendor pack roll: {:08X} at {}", roll->GetFormID(), static_cast<const void*>(roll));
     std::set<RE::TESObjectCONT*> generalContainers, otherContainers;
     std::set<RE::TESObjectREFR*> generalReferences, otherReferences;
     for (auto faction : data->GetFormArray<RE::TESFaction>()) {
@@ -118,27 +123,14 @@ inline void initialize(const char* plugin, const AddPackRoll& addPackRoll, bool 
             v.vendorSellBuyList->forms.push_back(keyword);
         SKSE::log::debug("General-goods faction: {:08X}", faction->GetFormID());
     }
-    unsigned count = 0;
-    for (auto base : generalContainers) {
-        // Base inventories are shared by all references. Avoid stocking an inn or
-        // specialist when a mod reuses its chest base for a general merchant.
-        if (otherContainers.contains(base)) {
-            SKSE::log::warn("Shared vendor container {:08X}: pack injection skipped", base->GetFormID());
-            continue;
-        }
-        ++packChests;
-        if (packStock == PackStock::On && base->GetObjectCount(roll) == 0 && addPackRoll(base, roll)) {
-            ++count;
-            SKSE::log::debug("Vendor pack injected into base {:08X} at {}", base->GetFormID(),
-                             static_cast<const void*>(base));
-        }
-        if (base->GetObjectCount(roll) > 0) ++packsStocked;
-    }
+    // A chest base shared with an inn or a specialist would stock them too.
+    for (auto base : generalContainers)
+        if (!otherContainers.contains(base)) packChests.push_back(base);
     const auto tagged = tagAlbumSellers();
     SKSE::log::debug("Album dialogue: general-goods role {}, marker {}, tagged {} NPC bases",
                      generalGoodsRole != nullptr, albumSeller != nullptr, tagged);
     initialized = true;
-    SKSE::log::info("Album sellers: {} service factions; packs added to {} of {} container bases", factions.size(),
-                    count, packChests);
+    SKSE::log::info("Album sellers: {} service factions, {} general-goods chest bases", factions.size(),
+                    packChests.size());
 }
 }

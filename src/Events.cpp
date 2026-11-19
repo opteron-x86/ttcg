@@ -302,8 +302,7 @@ void message(SKSE::MessagingInterface::Message* msg) {
                 log::info("First run: interface skin set to {} for the installed interface mod",
                           ttcg::interfaceThemes[detected].name);
         }
-        campaign::initForms(GetPrivateProfileIntW(L"Diagnostics", L"VendorPackInjection", 1, settingsPath.c_str()) !=
-                            0);
+        campaign::initForms();
         for (const auto& field : hotkeys.fields)
             hotkeys.*field.member = GetPrivateProfileIntW(L"Input", field.ini, field.defaultKey, settingsPath.c_str());
         hotkeys.normalize();
@@ -346,6 +345,10 @@ void message(SKSE::MessagingInterface::Message* msg) {
         if (msg->type != SKSE::MessagingInterface::kPreLoadGame) active = false;
         close(false);
         campaign::syncGameAvailability();
+        // SkyPatcher stocks the chests while plugins handle kDataLoaded; by now it has.
+        if (static bool counted = false; !std::exchange(counted, true))
+            log::info("Card packs: {} of {} general-goods chest bases stock them", vendors::packsStocked(),
+                      vendors::packChests.size());
         if (msg->type != SKSE::MessagingInterface::kPreLoadGame &&
             (msg->type == SKSE::MessagingInterface::kNewGame || msg->data != nullptr)) {
             // SKSE passes the load result as (void*)result, not a pointer to a bool.

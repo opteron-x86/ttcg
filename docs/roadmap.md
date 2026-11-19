@@ -7,7 +7,7 @@ Started 2026-11-16 from a full review of `master` at `6fc37d1` (0.33.0, 90/90 na
 | Phase | Scope | Branch | State |
 |---|---|---|---|
 | 1 | Bugs | `phase1/bug-fixes` | Done; in-game check pending |
-| 2 | Merchant packs through the game's own function (1.7.104 crash) | `phase2/merchant-packs` | Done; in-game check pending |
+| 2 | Merchant packs through the game's own function (1.7.104 crash) | `phase2/merchant-packs` | Released in 0.34.0; replaced by SkyPatcher on `fix/skypatcher-packs` |
 | 3 | AI | `phase3/ai` | Done; in-game check pending |
 | 4 | Balance: first move, regional rules, trade rules | `phase4/balance` | Done; in-game check pending. Ships after phases 5–7, with the save-format work |
 | 5 | Interface and UX | `phase5/interface` | Done; in-game check pending |
@@ -92,6 +92,8 @@ In Skyrim:
 ## Phase 2: merchant packs through the game's own function
 
 Done on `phase2/merchant-packs` (2026-11-16), stacked on phase 1, and waiting for the in-game check.
+
+**Superseded 2026-11-18 (branch `fix/skypatcher-packs`).** After a 0.33.0 report of crashes on every in-game load, in leveled inventories, the player chose to drop Tessera's own chest edit. SkyPatcher now adds the pack roll from `SKSE/Plugins/SkyPatcher/container/Tessera TCG/Tessera TCG.esp.ini` (35 official chests, written by `tools/build-skypatcher-packs.py`), `EngineContainer.h`, `PackStock.h` and `[Diagnostics] VendorPackInjection` are gone, and Settings > Gameplay says when no chest carries the roll. Mod-added merchants need their own SkyPatcher lines. This reverses D8. The rest of this section is history.
 
 Background: the 1.7.104 crash happens during death/reload while leveled merchant inventory is being set up. Tessera added its pack roll (a leveled list) to each merchant chest base with CommonLib's `TESContainer::AddObjectToContainer`, which creates the entry and replaces the base's entry array with one it allocates itself. See `docs/TESTING.md` for the diagnostics so far.
 
