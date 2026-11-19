@@ -17,7 +17,9 @@ void ImGuiTestEngineHook_ItemAdd(ImGuiContext* ctx, ImGuiID id, const ImRect& re
     if (addObserver) addObserver(ctx, id, rect, data);
 }
 void ImGuiTestEngineHook_ItemInfo(ImGuiContext*, ImGuiID id, const char* label, ImGuiItemStatusFlags) {
-    if (preview::nav::labelObserver) preview::nav::labelObserver(id, label);
+    using namespace preview::nav;
+    if (trace && label && !items().empty() && items().back().id == id) items().back().label = label;
+    if (labelObserver) labelObserver(id, label);
 }
 void ImGuiTestEngineHook_Log(ImGuiContext*, const char*, ...) {}
 const char* ImGuiTestEngine_FindItemDebugLabel(ImGuiContext*, ImGuiID) { return ""; }

@@ -47,6 +47,8 @@ class MenuInput {
 
 public:
     bool controller() const { return controller_; }
+    // The direction the left stick holds: left, right, up, down, or -1 for none.
+    int stickDirection() const { return stickDirection_; }
     bool pointerMode() const { return pointer_; }
     void cursor(ImVec2 position) {
         cursor_ = position;

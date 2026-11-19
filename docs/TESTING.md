@@ -34,7 +34,10 @@ With a physical controller (the automated tests drive the same input path, but n
 - LB and RB step through the album's tabs and the shop's Buy, Sell and Buy back.
 - Choose a custom control colour with the swatches, and a foil upgrade from the grid, without touching the mouse.
 - The prompts show pad glyphs while the pad is in use and switch back on a key press or mouse movement.
+- In the lobby, move from the first deck card to the others, the rules and Play, with the D-pad and with the left stick, and after opening and closing a card with A.
 - Repeat the match, deck and shop checks above with keyboard and mouse only.
+
+When a press goes somewhere unexpected, set `[Diagnostics] Enabled=1`, restart, repeat it and send `TTCG.log`. Lines beginning `Native UI pad:` record each press and release, the left stick's direction and where the focus went.
 
 The established gameplay test runtime is Skyrim SE 1.6.1170 under Linux/Proton. The DLL enables SE, AE and VR; the automated loader checks cover their declarations. In-game validation on other runtimes and VR remains to be recorded here.
 

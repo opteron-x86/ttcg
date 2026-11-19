@@ -198,6 +198,8 @@ protected:
     std::vector<ImGuiID> anchors, lastAnchors;
     void navAnchor() { anchors.push_back(ImGui::GetItemID()); }
     virtual bool navigationPaused() const { return false; }
+    std::array<bool, 4> navHeld{};
+    std::string describe(ImGuiID id) const;
     // Keycaps come from the player's ImGui Icons installation; a drawn cap stands in without one.
     float keyPrompt(const char* key, const char* pad, const char* label, ImVec2 at, bool* pressed = nullptr,
                     const char* id = nullptr);
@@ -237,6 +239,12 @@ public:
     virtual ~App();
     virtual void draw() = 0;
     void resume();
+    // Where each press sends the focus, for TTCG.log when diagnostics are on.
+    void traceNavigation(std::function<void(const std::string&)> log) {
+        navLog = std::move(log);
+        nav::trace = static_cast<bool>(navLog);
+    }
+    std::function<void(const std::string&)> navLog;
     void inputDevice(bool controller) {
         hostInputDevice = true;
         padPrompts = controller;

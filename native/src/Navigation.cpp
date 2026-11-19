@@ -2,6 +2,7 @@
 #include "NavItems.h"
 #include <algorithm>
 #include <cmath>
+#include <cstdio>
 #include <optional>
 
 // Directional focus for the D-pad, the left stick and the arrow keys.
@@ -226,6 +227,18 @@ bool App::moveFocus(ImGuiDir dir) {
     focusItem(*any, true);
     return true;
 }
+std::string App::describe(ImGuiID id) const {
+    if (!id) return "nothing";
+    for (const auto& item : lastItems)
+        if (item.id == id) {
+            const auto name = item.label.substr(0, item.label.find("##"));
+            return (name.empty() ? item.label : name) + " (" + item.window->Name + " " +
+                   std::to_string(int(item.rect.Min.x)) + "," + std::to_string(int(item.rect.Min.y)) + ")";
+        }
+    char hex[16];
+    std::snprintf(hex, sizeof(hex), "%08X", id);
+    return std::string("item ") + hex + " (not drawn)";
+}
 void App::beginNavigation() {
     auto& g = *GImGui;
     lastItems.swap(nav::items());
@@ -249,8 +262,27 @@ void App::beginNavigation() {
     } else
         pendingFrames = 0;
     pendingMove = ImGuiDir_None;
+    if (navLog) {
+        static constexpr const char* names[]{"Left", "Right", "Up", "Down"};
+        for (int i = 0; i < 4; ++i)
+            if (const bool down = ImGui::IsKeyDown(ImGuiKey(ImGuiKey_GamepadDpadLeft + i)); down != navHeld[i]) {
+                navHeld[i] = down;
+                navLog(std::string("Pad ") + names[i] + (down ? " held" : " released") + " on " + describe(g.NavId));
+            }
+        if (dir != ImGuiDir_None && !free)
+            navLog(std::string("Move ignored: ") + (g.ActiveId ? "active " + describe(g.ActiveId) + " " : "") +
+                   (g.DragDropActive ? "dragging " : "") + (g.IO.WantTextInput ? "typing " : "") +
+                   (navigationPaused() ? "paused" : ""));
+    }
     if (!free || dir == ImGuiDir_None || pendingFrames > 30) return;
-    if (!moveFocus(dir)) focusMissing = 2; // Nothing focused yet: start where a page begins.
+    const auto from = g.NavId;
+    const bool moved = moveFocus(dir);
+    if (navLog && pendingMove == ImGuiDir_None) {
+        static constexpr const char* names[]{"Left", "Right", "Up", "Down"};
+        navLog(std::string(names[dir]) + " from " + describe(from) + " to " +
+               (g.NavId == from ? "nowhere" : describe(g.NavId)));
+    }
+    if (!moved) focusMissing = 2; // Nothing focused yet: start where a page begins.
 }
 void App::endNavigation() {
     auto& g = *GImGui;
@@ -293,7 +325,14 @@ void App::endNavigation() {
             (std::abs(item.rect.Min.y - best->rect.Min.y) <= 8 * scale && item.rect.Min.x < best->rect.Min.x))
             best = &item;
     }
-    if (best) focusItem(*best, true);
+    if (best) {
+        if (navLog) {
+            const auto label = best->label.substr(0, best->label.find("##"));
+            navLog("Focus on " + describe(g.NavId) + " went away; now on " + (label.empty() ? best->label : label) +
+                   (best->id == defaultFocus ? " (the page's start)" : ""));
+        }
+        focusItem(*best, true);
+    }
 }
 void App::padScroll() {
     if (!padPrompts || inspecting) return;

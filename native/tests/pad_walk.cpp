@@ -5,10 +5,12 @@
 #include "../skse/MenuInput.h"
 #include <imgui_internal.h>
 #include <array>
+#include <cstdio>
 #include <fstream>
 #include <functional>
 #include <iostream>
 #include <map>
+#include <optional>
 #include <queue>
 #include <set>
 namespace {
@@ -50,14 +52,17 @@ int main(int argc, char** argv) {
     }
     bool report = false;
     std::string only;
+    ImVec2 display{1600, 1000};
     for (int i = 3; i < argc; ++i)
         if (std::string_view(argv[i]) == "--report")
             report = true;
+        else if (std::string_view(argv[i]) == "--size" && i + 1 < argc)
+            std::sscanf(argv[++i], "%fx%f", &display.x, &display.y);
         else
             only = argv[i];
     ImGui::CreateContext();
     auto& io = ImGui::GetIO();
-    io.DisplaySize = {1600, 1000};
+    io.DisplaySize = display;
     io.DeltaTime = 1.f / 60;
     io.IniFilename = nullptr;
     io.ConfigFlags |= ImGuiConfigFlags_NavEnableKeyboard | ImGuiConfigFlags_NavEnableGamepad;
@@ -322,6 +327,61 @@ int main(int argc, char** argv) {
                     std::cout << '\n';
                 }
             }
+        }
+        // Pressing A, B or Y and coming back: the focus must return to the page and keep moving.
+        const auto focused = [&] {
+            const auto at = std::find_if(hits.begin(), hits.end(), [](const Hit& h) { return h.id == GImGui->NavId; });
+            if (at == hits.end()) return std::string(GImGui->NavId ? "?" : "none");
+            auto window = at->window.substr(at->window.rfind('/') + 1);
+            if (const auto mark = window.rfind('_'); mark != std::string::npos) window.erase(mark);
+            return window + ":" + (at->label.empty() ? "?" : at->label) + "@" + std::to_string(int(at->bounds.Min.x));
+        };
+        struct Journey {
+            const char* scenario;
+            const char* from;
+            std::function<float(const ImRect&)> where;
+            std::vector<ImGuiKey> keys;
+            std::function<bool(const std::string&)> end;
+            const char* why;
+        };
+        const ImGuiKey A = ImGuiKey_GamepadFaceDown, B = ImGuiKey_GamepadFaceRight, Y = ImGuiKey_GamepadFaceUp,
+                       R = ImGuiKey_GamepadDpadRight;
+        const std::vector<Journey> journeys{
+            {"lobby", "setup-card", leftmost, {A, B, R}, starts("setup-card"), "A, B, Right on the first deck card"},
+            {"lobby", "setup-card", leftmost, {Y, B, R}, starts("setup-card"), "Y, B, Right on the first deck card"},
+            {"lobby",
+             "setup-card",
+             leftmost,
+             {A, R, R, B, R},
+             starts("setup-card"),
+             "moving about the card viewer, then B and Right"},
+            {"opening", "hand", topLeft, {A, R}, starts("hand"), "A on a hand card, then Right along the hand"},
+        };
+        if (report) app.traceNavigation([](const std::string& line) { std::cout << "  pad: " << line << '\n'; });
+        for (const auto& j : journeys) {
+            if (!only.empty() && j.scenario != only) continue;
+            const auto s = *std::find_if(scenarios.begin(), scenarios.end(),
+                                         [&](const Scenario& c) { return c.name == j.scenario; });
+            load(s);
+            std::optional<Hit> from;
+            for (const auto& h : hits)
+                if (h.nav && h.label == j.from && (!from || j.where(h.bounds) < j.where(from->bounds))) from = h;
+            if (!from) {
+                failures.push_back(s.name + ": nothing called " + j.from);
+                continue;
+            }
+            focusOn(*from);
+            std::string trace = focused();
+            for (const auto key : j.keys) {
+                // Held for a tenth of a second, as a thumb does.
+                input.gamepad(key, 1);
+                for (int i = 0; i < 6; ++i) frame();
+                input.gamepad(key, 0);
+                for (int i = 0; i < 30; ++i) frame();
+                trace += " -> " + focused();
+            }
+            if (report) std::cout << "\n=== " << s.name << " journey ===\n" << trace << '\n';
+            if (!j.end(focused())) failures.push_back(s.name + ": " + j.why + " (" + trace + ")");
         }
     }
     ImGui::DestroyContext();

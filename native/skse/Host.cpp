@@ -117,6 +117,8 @@ struct Host::State {
             if (!dx11) throw std::runtime_error("Cannot initialize native DirectX renderer");
             renderer = makeDXRenderer(device, context);
             app = std::make_unique<GameApp>(*renderer, options);
+            if (spdlog::should_log(spdlog::level::debug))
+                app->traceNavigation([](const std::string& line) { log::debug("Native UI pad: {}", line); });
         }
     };
     // Never destroy graphics in DllMain/static teardown, after Skyrim's device
@@ -417,7 +419,16 @@ void Host::draw() {
                 case State::Input::capture: g.app->captureKey(unsigned(event.code), unsigned(event.value)); break;
                 case State::Input::key: g.input.keyboard(ImGuiKey(event.code), event.value > 0); break;
                 case State::Input::analog: g.input.gamepad(ImGuiKey(event.code), event.value); break;
-                case State::Input::stick: g.input.stick(event.code == 0, event.value, event.second); break;
+                case State::Input::stick: {
+                    const int before = g.input.stickDirection();
+                    g.input.stick(event.code == 0, event.value, event.second);
+                    if (const int now = g.input.stickDirection(); g.app->navLog && now != before) {
+                        static constexpr const char* names[]{"Left", "Right", "Up", "Down"};
+                        g.app->navLog(std::format("Left stick {} at {:.2f}, {:.2f}", now < 0 ? "centred" : names[now],
+                                                  event.value, event.second));
+                    }
+                    break;
+                }
                 case State::Input::motion: g.input.mouseMotion(float(event.code), event.value); break;
                 case State::Input::mouse: g.input.mouseButton(event.code, event.value > 0); break;
                 case State::Input::wheel: g.input.wheel(event.value); break;

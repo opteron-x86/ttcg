@@ -10,6 +10,7 @@
 - Fixed Y on a slider opening text entry, and holding X opening window switching.
 - A page always has a focused control while the controller is in use.
 - The right stick scrolls instead of moving Skyrim's cursor. The cursor is hidden while the controller is in use.
+- With `[Diagnostics] Enabled=1`, TTCG.log records where each controller press moves the focus.
 
 ## 0.34.0
 
