@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- Card packs reach merchants through SkyPatcher, which is now needed for merchants to stock packs. Tessera no longer changes merchant chests.
+- Packs are stocked by the general-goods merchants of Skyrim and its DLC. A mod-added merchant needs a SkyPatcher line; see Albums and packs.
+- Removed `[Diagnostics] VendorPackInjection`.
+- Settings > Gameplay says when no merchant stocks packs.
+
 ## 0.34.0
 
 - Removed the lobby's starting-player announcement and the duplicate Leave control in the result dialog.

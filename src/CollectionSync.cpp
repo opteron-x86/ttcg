@@ -2,7 +2,7 @@
 #include "PluginState.h"
 
 namespace campaign {
-void initForms(bool distributeVendorPacks) {
+void initForms() {
     initNpcForms();
     childChallengeInfo =
         RE::TESDataHandler::GetSingleton()->LookupForm<RE::TESTopicInfo>(ttcg::encounter_childAccept, plugin);
@@ -22,14 +22,7 @@ void initForms(bool distributeVendorPacks) {
     goldForm = RE::TESForm::LookupByID<RE::TESBoundObject>(0xF);
     packForm = RE::TESDataHandler::GetSingleton()->LookupForm<RE::TESObjectMISC>(0x840, plugin);
     tournamentPackForm = RE::TESDataHandler::GetSingleton()->LookupForm<RE::TESObjectMISC>(0xFD6, plugin);
-    // Only look the routine up when it will be used.
-    const auto addObject = distributeVendorPacks ? vendors::engineAddObject() : nullptr;
-    vendors::initialize(plugin,
-                        addObject ? vendors::AddPackRoll([addObject](RE::TESObjectCONT* base, RE::TESLevItem* roll) {
-                            return addObject(static_cast<RE::TESContainer*>(base), roll, 1, nullptr) != nullptr;
-                        })
-                                  : vendors::AddPackRoll{},
-                        distributeVendorPacks);
+    vendors::initialize(plugin);
     SKSE::log::info("Album forms available: {}", available());
 }
 void syncProgression(ttcg::NpcSyncTiming* timing) {

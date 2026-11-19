@@ -12,7 +12,7 @@ Install **Main** and **Card Art** through your mod manager, then enable `Tessera
 
 Card faces and thumbnails are distributed on Nexus. Main contains the DLL, plugin, scripts, sounds, card backs and interface assets.
 
-Tessera requires SKSE and the Address Library for your Skyrim runtime. The plugin uses Skyrim.esm and Dragonborn.esm. Runtimes before 1.6.1130 need [Backported Extended ESL Support](https://www.nexusmods.com/skyrimspecialedition/mods/106441). Gameplay testing is recorded in [Testing](docs/TESTING.md).
+Tessera requires SKSE and the Address Library for your Skyrim runtime. Merchants stock card packs through [SkyPatcher](https://www.nexusmods.com/skyrimspecialedition/mods/106659); without it there are no packs to buy, and everything else works. The plugin uses Skyrim.esm and Dragonborn.esm. Runtimes before 1.6.1130 need [Backported Extended ESL Support](https://www.nexusmods.com/skyrimspecialedition/mods/106441). Gameplay testing is recorded in [Testing](docs/TESTING.md).
 
 ## Playing
 

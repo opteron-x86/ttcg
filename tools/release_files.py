@@ -63,7 +63,9 @@ def collect_release(root=ROOT, *, artwork=True, dll=None):
     cards = validate_runtime_inputs(root, artwork=artwork)
     main = ui_files(root)
     main.update(pack_runtime_files(root))
-    for name in ['Tessera TCG.esp', 'Seq/Tessera TCG.seq']:
+    # SkyPatcher stocks merchant chests with card packs; tools/build-skypatcher-packs.py writes the list.
+    for name in ['Tessera TCG.esp', 'Seq/Tessera TCG.seq',
+                 'SKSE/Plugins/SkyPatcher/container/Tessera TCG/Tessera TCG.esp.ini']:
         main[name] = root / name
     main['SKSE/Plugins/TTCG.dll'] = dll or root / 'build/runtime-tessera/SKSE/Plugins/TTCG.dll'
     for script in (root / 'Scripts/Source').glob('*.psc'):
