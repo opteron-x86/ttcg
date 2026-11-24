@@ -71,9 +71,25 @@ inline unsigned legalRemovals(unsigned rules) {
         if ((rules & bit) && validRules(withoutCultureRule(rules, bit))) result |= bit;
     return result;
 }
-// The terms a hold has when a new game begins: the plain game after this many
-// changes of rules, as if drift had already been at work for a few months. It
-// gives every save a different map of rules from the first day.
+// Each hold starts a new game with an authored regional identity, then drifts
+// freely over time with no pull back toward its starting rules.
+inline constexpr std::array<LegacyHoldTerms, 10> starterHoldTerms{{
+    {whiterunHold, {Open, TradeOne}},
+    {falkreathHold, {ThreeOpen | Reverse, TradeOne}},
+    {haafingarHold, {Open | Same | Plus, TradeAll}},
+    {hjaalmarchHold, {ThreeOpen | Decimation, TradeDirect}},
+    {paleHold, {Open | Dominion, TradeOne}},
+    {riftHold, {Open | SuddenDeath, TradeDiff}},
+    {winterholdHold, {Open | Affinity, TradeOne}},
+    {eastmarchHold, {Open | Legion, TradeDiff}},
+    {reachHold, {Open | Ascension, TradeDiff}},
+    {solstheimRegion, {ThreeOpen | Swap | FallenAce, TradeDirect}},
+}};
+inline HoldTerms starterTerms(unsigned hold) {
+    for (const auto& entry : starterHoldTerms)
+        if (entry.hold == hold) return entry.terms;
+    return plainTerms;
+}
 inline constexpr unsigned regionalHistorySteps = 2;
 inline HoldTerms regionalHistory(unsigned& random, unsigned steps = regionalHistorySteps) {
     auto terms = plainTerms;
@@ -88,10 +104,7 @@ inline void initializeRegionalCalendar(CollectionSave& s, unsigned hold, unsigne
     r.ruleRandom = invitationHash(hold ^ hour ^ s.economyRandom ^ 0x52554C45u) | 1u;
     r.tradeRandom = invitationHash(hold ^ hour ^ s.economyRandom ^ 0x54524144u) | 1u;
     // A hold with no terms yet belongs to a game that is just beginning.
-    if (!s.holds.contains(hold)) {
-        auto random = invitationHash(hold ^ s.economyRandom ^ 0x48495354u) | 1u;
-        s.holds[hold] = regionalHistory(random);
-    }
+    if (!s.holds.contains(hold)) s.holds[hold] = starterTerms(hold);
     r.nextRuleChange = nextRegionalChange(hour, r.ruleRandom);
     r.nextTradeChange = nextRegionalChange(hour, r.tradeRandom, true);
 }

@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "fingerprint": "29f923300d90c77c270cf931caafcaa84c809b21f6f345e61051176e20d36c74",
+  "fingerprint": "a68563ae875831296926f23d9dbecfbc99360bbfb7543e3efea3172d76ee76ee",
   "sources": {
     "data/cards.json": "9686e8e8efc154cd65bb948dd51257769a7cc0b3f893ecf6c8f514b317eab28b",
     "data/opponents.json": "d91f25f7e6d5fa6669e34f1cb763b45024001ea787b1c2677e42e31c79a8dedb",
@@ -10,7 +10,7 @@
     "include/Album.h": "37fd8afc68f3f7ee12a82c9d012055cc985fc4bbdc7d66646ad8048a61d6a69b",
     "include/Tournaments.h": "4694e293e846e581b8a8a449beb651d3b255d2d3c5a86e24a3ec3d12b9f85575",
     "include/Match.h": "8fcd5da92540273fc7e2cba1d3d5deb8210e3613de1aae8d0fd2e027866e7458",
-    "include/Campaign.h": "781725857d18cdaca4b88586a26db3f996973a492e1970ad6db015d3fe9775ee",
+    "include/Campaign.h": "a5bd61e3bc575e85821f36a371c5c81f6eacf272aa91ea9d7ee790c939c5cdc3",
     "include/Shop.h": "2999f1951783c7293f468af108e33fa9134400cf886dca533f7e6c8d5c3fb3ff"
   },
   "cards": [
@@ -139677,7 +139677,7 @@
   "initialWorkshop": {
     "kind": "tessera-roster-workshop",
     "schema": 2,
-    "catalogFingerprint": "29f923300d90c77c270cf931caafcaa84c809b21f6f345e61051176e20d36c74",
+    "catalogFingerprint": "a68563ae875831296926f23d9dbecfbc99360bbfb7543e3efea3172d76ee76ee",
     "sideOrder": [
       "top",
       "right",
@@ -139689,7 +139689,7 @@
       {
         "kind": "tessera-catalog-template",
         "schema": 2,
-        "catalogFingerprint": "29f923300d90c77c270cf931caafcaa84c809b21f6f345e61051176e20d36c74",
+        "catalogFingerprint": "a68563ae875831296926f23d9dbecfbc99360bbfb7543e3efea3172d76ee76ee",
         "sideOrder": [
           "top",
           "right",
@@ -140548,7 +140548,7 @@
       {
         "kind": "tessera-catalog-template",
         "schema": 2,
-        "catalogFingerprint": "29f923300d90c77c270cf931caafcaa84c809b21f6f345e61051176e20d36c74",
+        "catalogFingerprint": "a68563ae875831296926f23d9dbecfbc99360bbfb7543e3efea3172d76ee76ee",
         "sideOrder": [
           "top",
           "right",
@@ -141407,7 +141407,7 @@
       {
         "kind": "tessera-catalog-template",
         "schema": 2,
-        "catalogFingerprint": "29f923300d90c77c270cf931caafcaa84c809b21f6f345e61051176e20d36c74",
+        "catalogFingerprint": "a68563ae875831296926f23d9dbecfbc99360bbfb7543e3efea3172d76ee76ee",
         "sideOrder": [
           "top",
           "right",
@@ -142304,7 +142304,7 @@
       {
         "kind": "tessera-catalog-template",
         "schema": 2,
-        "catalogFingerprint": "29f923300d90c77c270cf931caafcaa84c809b21f6f345e61051176e20d36c74",
+        "catalogFingerprint": "a68563ae875831296926f23d9dbecfbc99360bbfb7543e3efea3172d76ee76ee",
         "sideOrder": [
           "top",
           "right",
@@ -143149,7 +143149,7 @@
       {
         "kind": "tessera-catalog-template",
         "schema": 2,
-        "catalogFingerprint": "29f923300d90c77c270cf931caafcaa84c809b21f6f345e61051176e20d36c74",
+        "catalogFingerprint": "a68563ae875831296926f23d9dbecfbc99360bbfb7543e3efea3172d76ee76ee",
         "sideOrder": [
           "top",
           "right",
@@ -144061,7 +144061,7 @@
       {
         "kind": "tessera-catalog-template",
         "schema": 2,
-        "catalogFingerprint": "29f923300d90c77c270cf931caafcaa84c809b21f6f345e61051176e20d36c74",
+        "catalogFingerprint": "a68563ae875831296926f23d9dbecfbc99360bbfb7543e3efea3172d76ee76ee",
         "sideOrder": [
           "top",
           "right",
@@ -144939,7 +144939,7 @@
       {
         "kind": "tessera-catalog-template",
         "schema": 2,
-        "catalogFingerprint": "29f923300d90c77c270cf931caafcaa84c809b21f6f345e61051176e20d36c74",
+        "catalogFingerprint": "a68563ae875831296926f23d9dbecfbc99360bbfb7543e3efea3172d76ee76ee",
         "sideOrder": [
           "top",
           "right",
@@ -145828,7 +145828,7 @@
       {
         "kind": "tessera-catalog-template",
         "schema": 2,
-        "catalogFingerprint": "29f923300d90c77c270cf931caafcaa84c809b21f6f345e61051176e20d36c74",
+        "catalogFingerprint": "a68563ae875831296926f23d9dbecfbc99360bbfb7543e3efea3172d76ee76ee",
         "sideOrder": [
           "top",
           "right",
@@ -146687,7 +146687,7 @@
       {
         "kind": "tessera-catalog-template",
         "schema": 2,
-        "catalogFingerprint": "29f923300d90c77c270cf931caafcaa84c809b21f6f345e61051176e20d36c74",
+        "catalogFingerprint": "a68563ae875831296926f23d9dbecfbc99360bbfb7543e3efea3172d76ee76ee",
         "sideOrder": [
           "top",
           "right",
@@ -147546,7 +147546,7 @@
       {
         "kind": "tessera-catalog-template",
         "schema": 2,
-        "catalogFingerprint": "29f923300d90c77c270cf931caafcaa84c809b21f6f345e61051176e20d36c74",
+        "catalogFingerprint": "a68563ae875831296926f23d9dbecfbc99360bbfb7543e3efea3172d76ee76ee",
         "sideOrder": [
           "top",
           "right",
@@ -148426,7 +148426,7 @@
       {
         "kind": "tessera-catalog-template",
         "schema": 2,
-        "catalogFingerprint": "29f923300d90c77c270cf931caafcaa84c809b21f6f345e61051176e20d36c74",
+        "catalogFingerprint": "a68563ae875831296926f23d9dbecfbc99360bbfb7543e3efea3172d76ee76ee",
         "sideOrder": [
           "top",
           "right",
@@ -149281,7 +149281,7 @@
       {
         "kind": "tessera-catalog-template",
         "schema": 2,
-        "catalogFingerprint": "29f923300d90c77c270cf931caafcaa84c809b21f6f345e61051176e20d36c74",
+        "catalogFingerprint": "a68563ae875831296926f23d9dbecfbc99360bbfb7543e3efea3172d76ee76ee",
         "sideOrder": [
           "top",
           "right",
@@ -150140,7 +150140,7 @@
       {
         "kind": "tessera-catalog-template",
         "schema": 2,
-        "catalogFingerprint": "29f923300d90c77c270cf931caafcaa84c809b21f6f345e61051176e20d36c74",
+        "catalogFingerprint": "a68563ae875831296926f23d9dbecfbc99360bbfb7543e3efea3172d76ee76ee",
         "sideOrder": [
           "top",
           "right",
@@ -150954,7 +150954,7 @@
       {
         "kind": "tessera-catalog-template",
         "schema": 2,
-        "catalogFingerprint": "29f923300d90c77c270cf931caafcaa84c809b21f6f345e61051176e20d36c74",
+        "catalogFingerprint": "a68563ae875831296926f23d9dbecfbc99360bbfb7543e3efea3172d76ee76ee",
         "sideOrder": [
           "top",
           "right",
@@ -151813,7 +151813,7 @@
       {
         "kind": "tessera-catalog-template",
         "schema": 2,
-        "catalogFingerprint": "29f923300d90c77c270cf931caafcaa84c809b21f6f345e61051176e20d36c74",
+        "catalogFingerprint": "a68563ae875831296926f23d9dbecfbc99360bbfb7543e3efea3172d76ee76ee",
         "sideOrder": [
           "top",
           "right",
@@ -152602,7 +152602,7 @@
       {
         "kind": "tessera-catalog-template",
         "schema": 2,
-        "catalogFingerprint": "29f923300d90c77c270cf931caafcaa84c809b21f6f345e61051176e20d36c74",
+        "catalogFingerprint": "a68563ae875831296926f23d9dbecfbc99360bbfb7543e3efea3172d76ee76ee",
         "sideOrder": [
           "top",
           "right",
@@ -153445,7 +153445,7 @@
       {
         "kind": "tessera-catalog-template",
         "schema": 2,
-        "catalogFingerprint": "29f923300d90c77c270cf931caafcaa84c809b21f6f345e61051176e20d36c74",
+        "catalogFingerprint": "a68563ae875831296926f23d9dbecfbc99360bbfb7543e3efea3172d76ee76ee",
         "sideOrder": [
           "top",
           "right",
@@ -153788,7 +153788,7 @@
       {
         "kind": "tessera-catalog-template",
         "schema": 2,
-        "catalogFingerprint": "29f923300d90c77c270cf931caafcaa84c809b21f6f345e61051176e20d36c74",
+        "catalogFingerprint": "a68563ae875831296926f23d9dbecfbc99360bbfb7543e3efea3172d76ee76ee",
         "sideOrder": [
           "top",
           "right",

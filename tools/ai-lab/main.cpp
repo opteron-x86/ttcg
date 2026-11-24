@@ -291,8 +291,12 @@ void drift(unsigned steps, int runs) {
         save.economyRandom = 0x1234567u * unsigned(run + 1) | 1u;
         save.starter = true;
         for (const auto& hold : holds) {
-            auto random = invitationHash(hold.id ^ save.economyRandom ^ 0x48495354u) | 1u;
-            save.holds[hold.id] = regionalHistory(random, steps);
+            if (steps == 0)
+                save.holds[hold.id] = starterTerms(hold.id);
+            else {
+                auto random = invitationHash(hold.id ^ save.economyRandom ^ 0x48495354u) | 1u;
+                save.holds[hold.id] = regionalHistory(random, steps);
+            }
         }
         for (unsigned day = 1; day <= 365 * 3; ++day) {
             std::map<unsigned, unsigned> before;
@@ -363,7 +367,7 @@ int main(int argc, char** argv) {
     else if (command == "first" && argc >= 5)
         first(rules, deals, parse(argv[4]), argc > 5 ? argv[5] : "on");
     else if (command == "drift")
-        drift(argc > 2 ? unsigned(std::atoi(argv[2])) : regionalHistorySteps, argc > 3 ? std::atoi(argv[3]) : 300);
+        drift(argc > 2 ? unsigned(std::atoi(argv[2])) : 0u, argc > 3 ? std::atoi(argv[3]) : 300);
     else if (command == "tournament")
         tournaments(argc > 2 ? std::atoi(argv[2]) : 30);
     else if (command == "smoke") {

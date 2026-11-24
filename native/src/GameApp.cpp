@@ -439,37 +439,6 @@ void GameApp::displayCard(int display, ImVec2 at, ImVec2 size, bool chosen, int 
         d->AddText(bold, pixels, p + pad, tone, t.c_str());
     }
 }
-void GameApp::cardHoverTooltip(int display, int modifier) {
-    if (display < 0 || display >= int(collection.cards.size() * 2)) return;
-    if (ImGui::GetDragDropPayload() != nullptr) return;
-    const auto& c = collection.cards[display % int(collection.cards.size())];
-    const bool foil = display >= int(collection.cards.size());
-    const auto fmtSide = [&](int side) {
-        const int base = c.sides[side];
-        const int eff = std::clamp(base + modifier, 1, 10);
-        const auto labelOf = [](int v) { return v == 10 ? std::string("A") : std::to_string(v); };
-        return modifier ? labelOf(eff) + "(" + labelOf(base) + ")" : labelOf(base);
-    };
-    ImGui::BeginTooltip();
-    std::string heading = c.name + (foil ? " · Foil" : "");
-    textBlock(heading, 290 * scale, 18, rarityInk(c.rarity));
-    std::string sub =
-        std::string(c.rarity) + " · Tier " + tierNumeral(c.tier) + " · Power " + std::to_string(cardPower(c));
-    textBlock(sub, 290 * scale, 15, palette().muted);
-    std::string traits;
-    for (unsigned g = 0; g < ttcg::creatureGroups.size(); ++g)
-        if (c.groups & (1ull << g)) traits += (traits.empty() ? "" : ", ") + std::string(ttcg::creatureGroups[g]);
-    std::string affinity;
-    for (int a = 0; a < 5; ++a)
-        if (c.affinityMask & (1u << a))
-            affinity += (affinity.empty() ? "" : ", ") + std::string(ttcg::attributeNames[a]);
-    if (!affinity.empty()) traits += (traits.empty() ? "" : " · ") + affinity;
-    if (!traits.empty()) textBlock(traits, 290 * scale, 15, palette().ink);
-    std::string ranks = "N " + fmtSide(0) + " · E " + fmtSide(1) + " · S " + fmtSide(2) + " · W " + fmtSide(3);
-    if (modifier) ranks += std::string("  (") + (modifier > 0 ? "+" : "−") + std::to_string(std::abs(modifier)) + ")";
-    textBlock(ranks, 290 * scale, 15, modifier > 0 ? gainInk() : modifier < 0 ? lossInk() : palette().ink);
-    ImGui::EndTooltip();
-}
 float GameApp::ruleChips(ImVec2 at, float width, unsigned flags, int trade, bool casual, bool interactive,
                          const Json* changes, bool centred, bool explained) {
     struct Chip {
@@ -579,7 +548,7 @@ float GameApp::ruleChips(ImVec2 at, float width, unsigned flags, int trade, bool
         if (chip.change)
             help += (chip.active ? "\n\nProtected from removal until " : "\n\nCannot return until ") +
                     label(*chip.change, "until") + ".";
-        if (ImGui::IsItemHovered() || (ImGui::IsItemFocused() && ImGui::GetIO().NavVisible)) {
+        if (!explained && (ImGui::IsItemHovered() || (ImGui::IsItemFocused() && ImGui::GetIO().NavVisible))) {
             ImGui::BeginTooltip();
             textBlock(help, 350 * scale, 18, palette().ink);
             ImGui::EndTooltip();

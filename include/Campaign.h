@@ -12,8 +12,8 @@ struct HoldProfile {
     std::uint32_t id;
     const char* name;
 };
-// No hold has rules of its own. Each starts from a history of drift rolled for the
-// save (RegionalRules.h), and changes from there by drift and by what the player carries.
+// Each hold starts a new game with authored starter terms (RegionalRules.h),
+// and drifts naturally from there by time and by what the player carries.
 inline constexpr std::array<HoldProfile, 10> holds{{
     {1, "Whiterun"},
     {2, "Falkreath"},

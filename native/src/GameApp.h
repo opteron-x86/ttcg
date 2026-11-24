@@ -83,7 +83,6 @@ class GameApp final : public App {
     void displayCard(int display, ImVec2 at, ImVec2 size, bool chosen = false, int owner = -1,
                      int slot = MaterialSlot::single, int modifier = 0, bool large = false,
                      CardContext context = CardContext::General);
-    void cardHoverTooltip(int display, int modifier = 0);
     void soundCue(std::string_view cue) override { send("sfx", std::string(cue), false); }
     void inspectCard(int display, bool metadata = true, int modifier = 0) override;
     float metadata(const CardView& card, ImVec2 at, float width, bool draw = true);

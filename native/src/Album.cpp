@@ -233,7 +233,7 @@ void App::decks(ImVec2 at, ImVec2 size) {
         }
     }
     // The five slots, in the order they are held.
-    const float slotsTop = at.y + 92 * scale, strip = 40 * scale, profile = 158 * scale;
+    const float slotsTop = at.y + 92 * scale, strip = 40 * scale, profile = 198 * scale;
     const float rowH = std::clamp((at.y + size.y - slotsTop - strip - profile) / 5, 70 * scale, 128 * scale);
     int next = deckSlot;
     for (int i = 0; next < 0 && i < 5; ++i)
@@ -400,16 +400,44 @@ void App::decks(ImVec2 at, ImVec2 size) {
     }
     const ImVec2 summary(at.x, y + strip + 4 * scale);
     skinRule(summary, summary + ImVec2(side, 0), .5f);
-    const std::string powerLine = "Power " + std::to_string(totalPower) +
-                                  (legendaries ? " · " + std::to_string(legendaries) + " Leg." : "") + "  (R " +
-                                  std::to_string(ttcg::tournamentDeckCap(0).power) + " / I " +
-                                  std::to_string(ttcg::tournamentDeckCap(1).power) + " / M " +
-                                  std::to_string(ttcg::tournamentDeckCap(2).power) + ")";
-    const ImU32 powerTone = totalPower > ttcg::tournamentDeckCap(2).power || legendaries > 2     ? lossInk()
-                            : totalPower <= ttcg::tournamentDeckCap(0).power && legendaries <= 1 ? gainInk()
-                                                                                                 : palette().accent;
-    text(summary + ImVec2(0, 8 * scale), fitted(powerLine, 15, side), 15, held ? powerTone : palette().muted);
-    const float statsTop = summary.y + 30 * scale;
+    const auto cap0 = ttcg::tournamentDeckCap(0), cap1 = ttcg::tournamentDeckCap(1), cap2 = ttcg::tournamentDeckCap(2);
+    const ImU32 powerTone = totalPower > cap2.power || legendaries > cap2.legendaries     ? lossInk()
+                            : totalPower <= cap0.power && legendaries <= cap0.legendaries ? gainInk()
+                                                                                          : palette().accent;
+    {
+        const ImVec2 plate(summary.x, summary.y + 8 * scale);
+        const ImVec2 plateEnd(plate.x + side, plate.y + 60 * scale);
+        const ImU32 edge = held ? powerTone : palette().line;
+        d->AddRectFilled(plate, plateEnd, fade(held ? powerTone : palette().selection, held ? .13f : .07f), 4 * scale);
+        d->AddRect(plate, plateEnd, fade(edge, held ? .70f : .45f), 4 * scale, 0, std::max(1.f, scale));
+        d->AddRectFilled(plate, ImVec2(plate.x + std::max(3.f, 3.5f * scale), plateEnd.y), edge, 2 * scale);
+        text(plate + ImVec2(12 * scale, 5 * scale), "Deck Power " + std::to_string(totalPower), 21,
+             held ? powerTone : palette().muted);
+        if (held) {
+            const std::string legLabel = std::to_string(legendaries) + " Leg.";
+            textRight(ImVec2(plateEnd.x - 10 * scale, plate.y + 8 * scale), legLabel, 15,
+                      legendaries > cap2.legendaries ? lossInk()
+                      : legendaries                  ? palette().accent
+                                                     : palette().muted);
+        }
+        struct TierBadge {
+            const char* name;
+            ttcg::TournamentDeckCap cap;
+        };
+        const std::array<TierBadge, 3> tiers{{{"Reg", cap0}, {"Inv", cap1}, {"Mst", cap2}}};
+        const float chipGap = 6 * scale, chipW = (side - 20 * scale - 2 * chipGap) / 3.f, chipH = 21 * scale;
+        for (int t = 0; t < 3; ++t) {
+            const bool ok = totalPower <= tiers[t].cap.power && legendaries <= tiers[t].cap.legendaries;
+            const ImVec2 cp(plate.x + 10 * scale + t * (chipW + chipGap), plate.y + 33 * scale);
+            const ImU32 tone = held ? (ok ? gainInk() : lossInk()) : palette().muted;
+            d->AddRectFilled(cp, cp + ImVec2(chipW, chipH), fade(tone, held ? (ok ? .18f : .11f) : .06f), 3 * scale);
+            d->AddRect(cp, cp + ImVec2(chipW, chipH), fade(tone, held ? (ok ? .75f : .42f) : .28f), 3 * scale, 0,
+                       std::max(1.f, scale));
+            const std::string tag = std::string(tiers[t].name) + " " + std::to_string(tiers[t].cap.power);
+            text(cp + ImVec2(chipW * .5f, 2 * scale), tag, 15, tone, 0, true);
+        }
+    }
+    const float statsTop = summary.y + 74 * scale;
     textCaps(ImVec2(summary.x, statsTop + 4 * scale), "Average ranks", 12.5f, palette().muted, 1.2f);
     {
         const ImVec2 centre(summary.x + 52 * scale, statsTop + 74 * scale);

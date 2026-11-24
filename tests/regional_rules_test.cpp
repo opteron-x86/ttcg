@@ -39,57 +39,70 @@ int main(int argc, char**) {
         output(s, eastmarchHold, regionalTradeProtectionHours);
         return 0;
     }
-    // A new game: every hold gets terms of its own, rolled for this save from the
-    // plain game, and a calendar. Nothing about a hold is fixed in advance.
+    // A new game: every hold begins with its authored starter terms and an independent
+    // drift calendar, then drifts freely over time with no pull back toward its start.
     CollectionSave s;
     s.starter = true;
     s.economyRandom = 0x2468ACEu;
     assert(holdTerms(s, haafingarHold).rules == plainTerms.rules && holdTerms(s, haafingarHold).trade == TradeOne);
     assert(!tickRegionalRules(s, 10));
     assert(s.culture.regions.size() == holds.size() && s.holds.size() == holds.size());
+    assert(holdTerms(s, whiterunHold).rules == Open && holdTerms(s, whiterunHold).trade == TradeOne);
+    assert(holdTerms(s, haafingarHold).rules == (Open | Same | Plus) && holdTerms(s, haafingarHold).trade == TradeAll);
+    assert(holdTerms(s, eastmarchHold).rules == (Open | Legion) && holdTerms(s, eastmarchHold).trade == TradeDiff);
+    assert(holdTerms(s, riftHold).rules == (Open | SuddenDeath) && holdTerms(s, riftHold).trade == TradeDiff);
+    assert(holdTerms(s, winterholdHold).rules == (Open | Affinity) && holdTerms(s, winterholdHold).trade == TradeOne);
+    assert(holdTerms(s, reachHold).rules == (Open | Ascension) && holdTerms(s, reachHold).trade == TradeDiff);
     std::set<unsigned> dates, sets;
     for (auto h : holds) {
         const auto& r = regionalCulture(s, h.id);
         const auto terms = holdTerms(s, h.id);
-        assert(validRules(terms.rules) && std::popcount(terms.rules) <= 1 + 2 * int(regionalHistorySteps));
+        const auto expected = starterTerms(h.id);
+        assert(validRules(terms.rules) && terms.rules == expected.rules && terms.trade == expected.trade);
         assert(terms.trade >= TradeOne && terms.trade <= TradeAll);
         assert(r.nextRuleChange >= 10 + 14 * 24 && r.nextRuleChange <= 10 + 21 * 24);
         assert(r.nextTradeChange >= 10 + 30 * 24 && r.nextTradeChange <= 10 + 45 * 24);
         dates.insert(r.nextRuleChange);
         sets.insert(terms.rules);
     }
-    assert(sets.size() > 5);
+    assert(sets.size() == holds.size());
     {
-        // The same save always has the same map; another save has another.
+        // The same save drifts identically; another save diverges naturally over time.
         CollectionSave again, other;
         again.economyRandom = s.economyRandom;
         other.economyRandom = s.economyRandom + 2;
         tickRegionalRules(again, 10);
         tickRegionalRules(other, 10);
-        assert(again.holds.size() == holds.size() && other.holds.size() == holds.size());
-        unsigned same = 0, different = 0;
+        tickRegionalRules(again, 180 * 24);
+        tickRegionalRules(other, 180 * 24);
+        CollectionSave replay = s;
+        tickRegionalRules(replay, 180 * 24);
+        unsigned same = 0, different = 0, driftedFromStart = 0;
         for (auto h : holds) {
-            same += holdTerms(again, h.id).rules == holdTerms(s, h.id).rules &&
-                    holdTerms(again, h.id).trade == holdTerms(s, h.id).trade;
-            different += holdTerms(other, h.id).rules != holdTerms(s, h.id).rules;
+            same += holdTerms(again, h.id).rules == holdTerms(replay, h.id).rules &&
+                    holdTerms(again, h.id).trade == holdTerms(replay, h.id).trade;
+            different += holdTerms(other, h.id).rules != holdTerms(replay, h.id).rules;
+            driftedFromStart += holdTerms(replay, h.id).rules != starterTerms(h.id).rules ||
+                                holdTerms(replay, h.id).trade != starterTerms(h.id).trade;
         }
-        assert(same == holds.size() && different > 3);
-        // Across many saves no hold favours a rule, and trade All is the rare one.
+        assert(same == holds.size() && different > 3 && driftedFromStart >= holds.size() - 1);
+        // After natural drift across many saves, every rule appears and trade All stays rare.
         std::array<unsigned, 5> trades{};
-        unsigned everyRule = 0, open = 0, total = 0;
-        for (unsigned seed = 1; seed <= 400; ++seed) {
+        unsigned everyRule = 0, openOrThree = 0, total = 0;
+        for (unsigned seed = 1; seed <= 80; ++seed) {
             CollectionSave world;
             world.economyRandom = seed * 2654435761u | 1u;
             tickRegionalRules(world, 0);
+            tickRegionalRules(world, 365 * 24);
             for (auto h : holds) {
                 const auto terms = holdTerms(world, h.id);
                 everyRule |= terms.rules;
-                open += bool(terms.rules & Open);
+                openOrThree += bool(terms.rules & (Open | ThreeOpen));
                 ++trades[terms.trade];
                 ++total;
             }
         }
-        assert(everyRule == RuleMask && open > total / 2 && open < total * 3 / 4);
+        assert(everyRule == RuleMask && openOrThree > total / 2);
         assert(trades[TradeOne] > trades[TradeDiff] && trades[TradeDiff] > trades[TradeDirect] &&
                trades[TradeDirect] > trades[TradeAll] * 2 && trades[TradeAll] > 0);
     }

@@ -131,10 +131,10 @@ void GameApp::lobby(ImVec2 at, ImVec2 size) {
         send("browse", "album");
     }
     y += 58 * scale;
-    const float gap = 18 * scale, room = footerY - y, w = std::min((left - 4 * gap) / 5, (room - 60 * scale) * .75f),
+    const float gap = 18 * scale, room = footerY - y, w = std::min((left - 4 * gap) / 5, (room - 106 * scale) * .75f),
                 h = w / .75f;
-    const float first = at.x + (left - (w * 5 + gap * 4)) / 2;
-    y += std::max(14 * scale, (room - h - 30 * scale) * .5f);
+    const float stripW = w * 5 + gap * 4, first = at.x + (left - stripW) / 2;
+    y += std::max(8 * scale, (room - h - 92 * scale) * .5f);
     for (int i = 0; i < 5; ++i) {
         const auto p = ImVec2(first + i * (w + gap), y);
         const int id = itemNumber(member(c, "deck"), i);
@@ -208,19 +208,46 @@ void GameApp::lobby(ImVec2 at, ImVec2 size) {
     const bool complete = std::all_of(collection.deck.begin(), collection.deck.end(), [](auto id) { return id != 0; });
     const auto& tcap = member(c, "tournamentCap");
     const std::string violation = label(c, "deckViolation");
-    if (tcap.is_object()) {
-        int totalPower = 0, totalLegs = 0;
+    {
+        int held = 0, totalPower = 0, totalLegs = 0;
         for (auto id : collection.deck)
             if (const int ci = collection.index(id); ci >= 0) {
+                ++held;
                 totalPower += cardPower(collection.cards[ci]);
                 totalLegs += collection.cards[ci].rarity == "Legendary";
             }
-        const int maxPower = number(tcap, "power"), maxLegs = number(tcap, "legendaries");
-        const std::string budget = label(tcap, "name") + " budget: Power " + std::to_string(totalPower) + "/" +
-                                   std::to_string(maxPower) + " · Legendaries " + std::to_string(totalLegs) + "/" +
-                                   std::to_string(maxLegs);
-        text(ImVec2(first, y + h + 38 * scale), violation.empty() ? budget : violation, 15,
-             violation.empty() ? palette().muted : lossInk(), left);
+        auto* dl = ImGui::GetWindowDrawList();
+        const ImVec2 bar(first, y + h + 38 * scale), barEnd(first + stripW, y + h + 80 * scale);
+        const bool isTournamentCap = tcap.is_object();
+        const ImU32 tone =
+            isTournamentCap ? (violation.empty() ? gainInk() : lossInk()) : (held ? palette().accent : palette().muted);
+        dl->AddRectFilled(bar, barEnd, fade(tone, held || isTournamentCap ? .13f : .07f), 4 * scale);
+        dl->AddRect(bar, barEnd, fade(tone, held || isTournamentCap ? .68f : .40f), 4 * scale, 0, std::max(1.f, scale));
+        dl->AddRectFilled(bar, ImVec2(bar.x + std::max(3.f, 3.5f * scale), barEnd.y), tone, 2 * scale);
+        if (isTournamentCap) {
+            const int maxPower = number(tcap, "power"), maxLegs = number(tcap, "legendaries");
+            const std::string powerText = "Deck Power " + std::to_string(totalPower) + " / " + std::to_string(maxPower);
+            text(bar + ImVec2(14 * scale, 8 * scale), powerText, 21, tone);
+            const std::string rightText = violation.empty()
+                                              ? label(tcap, "name") + " · Legendaries " + std::to_string(totalLegs) +
+                                                    "/" + std::to_string(maxLegs)
+                                              : violation;
+            textRight(ImVec2(barEnd.x - 14 * scale, bar.y + 11 * scale), fitted(rightText, 18, stripW * .56f), 18,
+                      violation.empty() ? palette().muted : lossInk());
+        } else {
+            text(bar + ImVec2(14 * scale, 8 * scale), "Deck Power " + std::to_string(totalPower), 21, tone);
+            const auto cap0 = ttcg::tournamentDeckCap(0), cap1 = ttcg::tournamentDeckCap(1),
+                       cap2 = ttcg::tournamentDeckCap(2);
+            const char* tierFit = totalPower <= cap0.power && totalLegs <= cap0.legendaries   ? "Regular legal"
+                                  : totalPower <= cap1.power && totalLegs <= cap1.legendaries ? "Invitational legal"
+                                  : totalPower <= cap2.power && totalLegs <= cap2.legendaries ? "Masters legal"
+                                                                                              : "Open play";
+            std::string rightText =
+                (totalLegs ? std::to_string(totalLegs) + (totalLegs == 1 ? " Legendary · " : " Legendaries · ") : "") +
+                std::string(tierFit);
+            textRight(ImVec2(barEnd.x - 14 * scale, bar.y + 11 * scale), fitted(rightText, 18, stripW * .58f), 18,
+                      palette().muted);
+        }
     }
     const bool legalTournament = violation.empty();
     const bool ready = !pendingCommand && !offer && !number(c, "ruleRequest") &&
@@ -596,7 +623,6 @@ std::pair<ImVec2, ImVec2> GameApp::table(const Json& data, ImVec2 at, ImVec2 siz
                             selected || (hittable && ImGui::IsItemFocused() && ImGui::GetIO().NavVisible), player,
                             (demo ? MaterialSlot::demoHands : MaterialSlot::hands) + player * 5 + h, hMod, false,
                             CardContext::Hand);
-                if (!demo && display >= 0 && ImGui::IsItemHovered() && !animating) cardHoverTooltip(display, hMod);
             }
             if (forced >= 0 && player == 0 && forced == h) {
                 const char* tag = number(data, "rules") & 512 ? "Order" : "Chaos";
@@ -696,7 +722,6 @@ std::pair<ImVec2, ImVec2> GameApp::table(const Json& data, ImVec2 at, ImVec2 siz
                 cornerMarks(pos, cardSize, taker, 16, 5);
             }
             const int cellCard = number(cell, "card", -1), cellMod = itemNumber(member(data, "modifiers"), square, 0);
-            if (!demo && cellCard >= 0 && ImGui::IsItemHovered() && !animating) cardHoverTooltip(cellCard, cellMod);
             if ((hit || inspectRequested()) && !busy) inspectCard(cellCard, true, cellMod);
         } else {
             if (slot.id)
