@@ -86,9 +86,14 @@ void GameApp::rulesModal() {
     if (!showRuleReference) return;
     if (!ImGui::IsPopupOpen("Rules")) ImGui::OpenPopup("Rules");
     const auto display = ImGui::GetIO().DisplaySize;
+    const bool inMatch = label(state, "screen") == "match";
     const ImVec2 extent =
-        ImVec2(std::min(display.x - 35 * scale, 1260 * scale), std::min(display.y - 35 * scale, 880 * scale));
-    ImGui::SetNextWindowPos(display * .5f, ImGuiCond_Always, ImVec2(.5f, .5f));
+        inMatch ? ImVec2(std::min(display.x * .46f, 680 * scale), std::min(display.y - 40 * scale, 860 * scale))
+                : ImVec2(std::min(display.x - 35 * scale, 1260 * scale), std::min(display.y - 35 * scale, 880 * scale));
+    if (inMatch)
+        ImGui::SetNextWindowPos(ImVec2(display.x - 20 * scale, display.y * .5f), ImGuiCond_Always, ImVec2(1.f, .5f));
+    else
+        ImGui::SetNextWindowPos(display * .5f, ImGuiCond_Always, ImVec2(.5f, .5f));
     ImGui::SetNextWindowSize(extent);
     if (ImGui::BeginPopupModal("Rules", nullptr, ImGuiWindowFlags_NoDecoration | popupFlags())) {
         popupSurface();

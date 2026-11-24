@@ -6,6 +6,35 @@ void playSound(const char* editorID) {
     log::debug("Audio request: {} (session {}, revision {})", editorID, session, revision);
     RE::PlaySound(editorID);
 }
+void playSfx(std::string_view event) {
+    if (!campaign::interfaceSettings.sfxEnabled || event.empty()) return;
+    static std::uint64_t lastTickAt = 0;
+    const auto now = musicTime();
+    if ((event == "tick" || event == "hover") && now - lastTickAt < 45) return;
+    if (event == "tick" || event == "hover") lastTickAt = now;
+    const char* descriptor = event == "place"            ? "UIMenuFocus"
+                             : event == "flip"           ? "UIBookPageTurn"
+                             : event == "pick"           ? "UIMenuOK"
+                             : event == "tab"            ? "UIMenuPrevNext"
+                             : event == "slot"           ? "UIItemGenericUp"
+                             : event == "unslot"         ? "UIItemGenericDown"
+                             : event == "inspect"        ? "UIBookPageTurn"
+                             : event == "pack_open"      ? "UIBookPageTurn"
+                             : event == "pack_deal"      ? "UIMenuFocus"
+                             : event == "pack_common"    ? "UIBookPageTurn"
+                             : event == "pack_rare"      ? "UISkillsFocus"
+                             : event == "pack_epic"      ? "UIQuestUpdate"
+                             : event == "pack_legendary" ? "UISkillIncrease"
+                             : event == "shop_buy"       ? "ITMGoldDown"
+                             : event == "shop_sell"      ? "ITMGoldUp"
+                             : event == "tournament_win" ? "UIQuestComplete"
+                             : event == "fallen_ace"     ? "UISkillsBackward"
+                             : event == "sudden_death"   ? "UIMenuBladeOpenSD"
+                             : event == "swap"           ? "UIMenuPrevNext"
+                             : event == "tick"           ? "UIMenuFocus"
+                                                         : nullptr;
+    if (descriptor) playSound(descriptor);
+}
 void playRuleSound(unsigned bit) {
     const RE::FormID localID = bit == 1                  ? 0x813
                                : bit == 2                ? 0x811
@@ -60,7 +89,8 @@ struct MusicAudio {
         definition->soundCharacteristics.staticAttenuation = 0;
         handle = RE::BSSoundHandle{};
         const bool built = audio->GetSoundHandle(handle, musicDescriptor);
-        const bool submitted = built && handle.Play();
+        if (built) handle.SetVolume(std::clamp(campaign::interfaceSettings.musicVolume, 0u, 100u) / 100.f);
+        const bool submitted = built && (handle.FadeInPlay(450) || handle.Play());
         if (submitted)
             log::debug("Direct music: {} (built {}, submitted {}, handle {})", path, built, submitted, handle.soundID);
         else
@@ -68,8 +98,13 @@ struct MusicAudio {
         return submitted;
     }
     bool playing() { return handle.IsValid() && handle.IsPlaying(); }
+    void setVolume(unsigned percent) {
+        if (handle.IsValid()) handle.SetVolume(std::clamp(percent, 0u, 100u) / 100.f);
+    }
     void stop() {
-        if (handle.IsValid()) handle.Stop();
+        if (handle.IsValid()) {
+            if (!handle.FadeOutAndRelease(450)) handle.Stop();
+        }
         handle = RE::BSSoundHandle{};
     }
     void failed() { log::warn("Music did not start within 3 seconds: {}", path); }
@@ -96,6 +131,7 @@ struct MusicAudio {
     }
 
 } musicAudio;
+void applyMusicVolume() { musicAudio.setVolume(campaign::interfaceSettings.musicVolume); }
 void stopMusic() {
     ++musicGeneration;
     folderPlaylist.stop(musicAudio);

@@ -63,6 +63,14 @@ void App::cardGrid(ImVec2 at, ImVec2 size, bool changed) {
                 }
                 const bool chosen = (id == selected && foil == selectedFoil && (screen != 0 || selectedPack < 0)) ||
                                     (ImGui::IsItemFocused() && ImGui::GetIO().NavVisible);
+                int targetSlot = deckSlot;
+                if (editing && targetSlot < 0)
+                    for (int s = 0; s < 5 && targetSlot < 0; ++s)
+                        if (!collection.deck[s]) targetSlot = s;
+                const auto cardKey = c.id | (foil ? ttcg::foilFlag : 0);
+                const bool blockedByLimit =
+                    editing && known && targetSlot >= 0 && !collection.canUse(cardKey, targetSlot);
+                const int cardStart = ImGui::GetWindowDrawList()->VtxBuffer.Size;
                 if (known)
                     card(id, p, ImVec2(w, h), chosen, foil && face.foil, -1, MaterialSlot::gridSlot(material++));
                 else {
@@ -72,6 +80,7 @@ void App::cardGrid(ImVec2 at, ImVec2 size, bool changed) {
                         ImGui::GetWindowDrawList()->AddRect(p - ImVec2(3, 3), p + ImVec2(w + 3, h + 3),
                                                             palette().accent);
                 }
+                if (blockedByLimit) fadeVertices(cardStart, .42f);
                 if (editing && known) {
                     // A folded corner marks cards already in the deck.
                     const auto key = c.id | (foil ? ttcg::foilFlag : 0);
@@ -136,6 +145,7 @@ bool App::addToDeck(ttcg::CardID id) {
     auto hand = collection.deck;
     hand[slot] = id;
     deckSlot = -1;
+    soundCue("slot");
     request({{"action", "deck"}, {"cards", hand}});
     return true;
 }
@@ -343,22 +353,45 @@ void App::decks(ImVec2 at, ImVec2 size) {
                    editable && collection.deck[deckSlot] != 0)) {
             auto hand = collection.deck;
             hand[deckSlot] = 0;
+            soundCue("unslot");
             request({{"action", "deck"}, {"cards", hand}});
         }
-    } else
-        text(ImVec2(at.x, y + 6 * scale),
-             next >= 0 ? "Choose a card to fill slot " + std::to_string(next + 1) : "Choose a slot to change it", 15,
-             palette().muted);
+    } else {
+        const bool anyFilled =
+            std::any_of(collection.deck.begin(), collection.deck.end(), [](auto id) { return id != 0; });
+        text(ImVec2(at.x, y + 6 * scale), next >= 0 ? "Fill slot " + std::to_string(next + 1) : "Select a slot to edit",
+             15, palette().muted);
+        if (button("deck-sort", "Sort", ImVec2(at.x + side - 156 * scale, y), ImVec2(72, 32) * scale, false,
+                   editable && anyFilled)) {
+            auto hand = collection.deck;
+            std::stable_sort(hand.begin(), hand.end(), [&](auto a, auto b) {
+                const int ia = collection.index(a), ib = collection.index(b);
+                if ((ia < 0) != (ib < 0)) return ia >= 0;
+                if (ia < 0) return false;
+                return cardPower(collection.cards[ia]) > cardPower(collection.cards[ib]);
+            });
+            soundCue("slot");
+            request({{"action", "deck"}, {"cards", hand}});
+        }
+        itemTooltip("Sort deck from highest to lowest power");
+        if (button("deck-clear", "Clear", ImVec2(at.x + side - 76 * scale, y), ImVec2(76, 32) * scale, false,
+                   editable && anyFilled)) {
+            soundCue("unslot");
+            request({{"action", "deck"}, {"cards", ttcg::Hand{}}});
+        }
+    }
     // What the deck adds up to.
     std::array<int, ttcg::creatureGroups.size()> groups{};
     std::array<int, 5> affinities{};
     std::array<int, 4> totals{};
-    int held = 0;
+    int held = 0, totalPower = 0, legendaries = 0;
     for (auto id : collection.deck) {
         const auto i = collection.index(id);
         if (i < 0) continue;
         const auto& c = collection.cards[i];
         ++held;
+        totalPower += cardPower(c);
+        legendaries += c.rarity == "Legendary";
         for (int n = 0; n < 4; ++n) totals[n] += c.sides[n];
         for (unsigned g = 0; g < groups.size(); ++g)
             if (c.groups & (1ull << g)) ++groups[g];
@@ -367,10 +400,20 @@ void App::decks(ImVec2 at, ImVec2 size) {
     }
     const ImVec2 summary(at.x, y + strip + 4 * scale);
     skinRule(summary, summary + ImVec2(side, 0), .5f);
-    textCaps(summary + ImVec2(0, 14 * scale), "Average ranks", 12.5f, palette().muted, 1.2f);
+    const std::string powerLine = "Power " + std::to_string(totalPower) +
+                                  (legendaries ? " · " + std::to_string(legendaries) + " Leg." : "") + "  (R " +
+                                  std::to_string(ttcg::tournamentDeckCap(0).power) + " / I " +
+                                  std::to_string(ttcg::tournamentDeckCap(1).power) + " / M " +
+                                  std::to_string(ttcg::tournamentDeckCap(2).power) + ")";
+    const ImU32 powerTone = totalPower > ttcg::tournamentDeckCap(2).power || legendaries > 2     ? lossInk()
+                            : totalPower <= ttcg::tournamentDeckCap(0).power && legendaries <= 1 ? gainInk()
+                                                                                                 : palette().accent;
+    text(summary + ImVec2(0, 8 * scale), fitted(powerLine, 15, side), 15, held ? powerTone : palette().muted);
+    const float statsTop = summary.y + 30 * scale;
+    textCaps(ImVec2(summary.x, statsTop + 4 * scale), "Average ranks", 12.5f, palette().muted, 1.2f);
     {
-        const ImVec2 centre = summary + ImVec2(52 * scale, 88 * scale);
-        const float reach = 30 * scale;
+        const ImVec2 centre(summary.x + 52 * scale, statsTop + 74 * scale);
+        const float reach = 28 * scale;
         const ImVec2 offsets[]{ImVec2(0, -reach), ImVec2(reach, 0), ImVec2(0, reach), ImVec2(-reach, 0)};
         const ImVec2 diamond[]{centre + ImVec2(0, -9 * scale), centre + ImVec2(9 * scale, 0),
                                centre + ImVec2(0, 9 * scale), centre + ImVec2(-9 * scale, 0)};
@@ -386,7 +429,7 @@ void App::decks(ImVec2 at, ImVec2 size) {
     float ax = factsX;
     for (int a = 0; a < 5; ++a)
         if (affinities[a]) {
-            const ImVec2 pos(ax, summary.y + 40 * scale);
+            const ImVec2 pos(ax, statsTop + 28 * scale);
             ImGui::SetCursorScreenPos(pos);
             ImGui::InvisibleButton(("deck-affinity-" + std::to_string(a)).c_str(), ImVec2(35, 22) * scale);
             itemTooltip(std::string(ttcg::attributeNames[a]) + ": " + std::to_string(affinities[a]));
@@ -400,8 +443,8 @@ void App::decks(ImVec2 at, ImVec2 size) {
         if (groups[g])
             groupSummary += (groupSummary.empty() ? "" : " · ") + std::string(ttcg::creatureGroups[g]) + " " +
                             std::to_string(groups[g]);
-    d->PushClipRect(ImVec2(factsX, summary.y), ImVec2(factsX + factsW, at.y + size.y), true);
-    text(ImVec2(factsX, summary.y + (ax > factsX ? 70 : 40) * scale), groupSummary, 15, palette().muted, factsW);
+    d->PushClipRect(ImVec2(factsX, statsTop), ImVec2(factsX + factsW, at.y + size.y), true);
+    text(ImVec2(factsX, statsTop + (ax > factsX ? 58 : 28) * scale), groupSummary, 15, palette().muted, factsW);
     d->PopClipRect();
     pickerFilters(mid, width);
     const auto grid = mid + ImVec2(0, 86 * scale);

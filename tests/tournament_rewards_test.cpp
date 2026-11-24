@@ -294,6 +294,56 @@ int main() {
     deferred.goldCredit = 0;
     awardTournament(deferred, *d);
     assert(d->awarded && !d->foilUpgrades);
+    // Stage 1: Weighted Rank Cost tournament budgets, finalist consolation, favored trophies & trophy holders.
+    {
+        Hand high{};
+        unsigned at = 0;
+        for (const auto& c : cards)
+            if (c.tier == 10 && c.unique && at < 5) high[at++] = c.form;
+        assert(!validTournamentDeck(high, 0) && !validTournamentDeck(high, 1) && !validTournamentDeck(high, 2));
+        assert(!tournamentDeckViolation(high, 0).empty());
+        // Starter deck fits every circuit cleanly.
+        CollectionSave starter;
+        grantStarter(starter);
+        assert(validTournamentDeck(starter.deck, 0) && tournamentDeckViolation(starter.deck, 0).empty());
+        // Finalist consolation refunds entry fee and awards 1 pack when losing the final.
+        CollectionSave fin;
+        grantStarter(fin);
+        const auto fid = newTournament(fin, 1, 500, false, 1);
+        auto* fe = tournament(fin, fid);
+        fe->joined = fe->discovered = fe->notified = true;
+        fe->bracket[0] = tournamentPlayer;
+        fe->bracket[8] = tournamentPlayer;
+        fe->bracket[12] = tournamentPlayer;
+        fe->bracket[14] = fe->bracket[13] = fe->bracket[4];
+        awardTournament(fin, *fe);
+        assert(fe->awarded && fin.goldCredit == int(fe->fee) && fin.tournaments.packCredit == 1);
+        // Live trophy holder tracking surfaces an NPC holding a claimed tournament trophy.
+        CardID sampleTrophy = 0;
+        for (const auto& c : cards)
+            if (tournamentTrophy(c, 2)) {
+                sampleTrophy = c.form;
+                break;
+            }
+        const auto holderKey = opponentLedgerKey(opponents[0].base, opponents[0].reference);
+        fin.opponents[holderKey][sampleTrophy] = 1;
+        assert(trophyHoldersJson(fin).find(opponents[0].name) != std::string::npos);
+        // Experts/Masters receive a Tier I-II Reverse reserve without diluting ordinary hands.
+        int masterIdx = -1;
+        for (int i = 0; i < int(opponents.size()); ++i)
+            if (opponents[i].level == 5 && !isMaiq(opponents[i])) {
+                masterIdx = i;
+                break;
+            }
+        assert(masterIdx >= 0);
+        const auto mKey = opponentLedgerKey(opponents[masterIdx].base, opponents[masterIdx].reference);
+        seedReverseReserve(fin, masterIdx, mKey);
+        const auto revHand = opponentHand(fin.opponents[mKey], masterIdx, 42, Reverse);
+        const auto stdHand = opponentHand(fin.opponents[mKey], masterIdx, 42, Open);
+        assert(validHand(revHand, fin.opponents[mKey]) && validHand(stdHand, fin.opponents[mKey]));
+        for (auto cid : revHand) assert(cards[cardIndex(cid)].tier <= 2);
+        for (auto cid : stdHand) assert(cards[cardIndex(cid)].tier >= 3);
+    }
     std::cout
         << "Tournament rewards: physical pack delivery/consumption, failure atomicity, event-bound foil conversion, deck repair, expiry, reload and deferred-award forfeiture passed\n";
 }

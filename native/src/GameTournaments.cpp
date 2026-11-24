@@ -596,9 +596,20 @@ void GameApp::resultModal() {
                     if (inspectRequested() || (hit && (!choice || player == 0))) inspectCard(id);
                     const bool inFlight = trade.phase == TradeView::Gathering && (trade.sourceMask & (1u << index)) &&
                                           elapsed < .58 + index * .045;
-                    if (!inFlight)
-                        displayCard(id, pos - ImVec2(0, selected ? 14 * scale : 0), ImVec2(w, h), selected, player,
-                                    MaterialSlot::tradeHands + index);
+                    if (!inFlight) {
+                        const ImVec2 drawn = pos - ImVec2(0, selected ? 14 * scale : 0);
+                        displayCard(id, drawn, ImVec2(w, h), selected, player, MaterialSlot::tradeHands + index);
+                        if (moving || (choice && selected)) {
+                            const bool gained = player == 1;
+                            const char* badge = gained ? "WON" : "LOST";
+                            const ImU32 tone = gained ? gainInk() : lossInk();
+                            const float bw = font()->CalcTextSizeA(15 * scale, 1e5f, 0, badge).x + 16 * scale;
+                            const ImVec2 bp(drawn.x + (w - bw) * .5f, drawn.y - 11 * scale);
+                            d->AddRectFilled(bp, bp + ImVec2(bw, 22 * scale), IM_COL32(10, 12, 12, 235), 11 * scale);
+                            d->AddRect(bp, bp + ImVec2(bw, 22 * scale), tone, 11 * scale, 0, std::max(1.2f, scale));
+                            text(bp + ImVec2(bw * .5f, 3 * scale), badge, 15, tone, 0, true);
+                        }
+                    }
                     ImGui::PopID();
                 }
             }

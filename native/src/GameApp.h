@@ -23,6 +23,12 @@ class GameApp final : public App {
     std::uint64_t lastMoveSession = ~0ull;
     std::array<int, 2> shownScores{-1, -1};
     std::array<double, 2> scoreChanged{};
+    std::array<std::array<float, 5>, 2> handLift{};
+    std::uint64_t flipSoundRev = ~0ull;
+    unsigned flipSoundMask = 0;
+    bool swapSoundPlayed = false, suddenDeathSoundPlayed = false;
+    std::uint64_t packSoundReveal = 0;
+    unsigned packSoundMask = 0;
     bool history = false, showRuleReference = false;
     std::set<unsigned> seenEvents;
     std::string topic = "play";
@@ -77,6 +83,8 @@ class GameApp final : public App {
     void displayCard(int display, ImVec2 at, ImVec2 size, bool chosen = false, int owner = -1,
                      int slot = MaterialSlot::single, int modifier = 0, bool large = false,
                      CardContext context = CardContext::General);
+    void cardHoverTooltip(int display, int modifier = 0);
+    void soundCue(std::string_view cue) override { send("sfx", std::string(cue), false); }
     void inspectCard(int display, bool metadata = true, int modifier = 0) override;
     float metadata(const CardView& card, ImVec2 at, float width, bool draw = true);
     // Labelled facts about a card, one per row; returns the height used.

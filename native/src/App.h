@@ -213,10 +213,12 @@ protected:
     ImU32 controlColour(int owner, bool forText = false) const;
     void controlFrame(ImVec2 at, ImVec2 size, int owner);
     void card(int index, ImVec2 at, ImVec2 size, bool selected, bool foil, int owner = -1,
-              int materialSlot = MaterialSlot::single, bool large = false, CardContext context = CardContext::General);
+              int materialSlot = MaterialSlot::single, bool large = false, CardContext context = CardContext::General,
+              int modifier = 0);
     // Centre of a value on a card of this size, shared with the rule demonstrations.
     ImVec2 valueAnchor(int side, ImVec2 size) const;
-    void framedCard(const CardView& card, Texture texture, ImVec2 at, ImVec2 size, bool chosen, int owner);
+    void framedCard(const CardView& card, Texture texture, ImVec2 at, ImVec2 size, bool chosen, int owner,
+                    int modifier = 0);
     void cardGrid(ImVec2 at, ImVec2 size, bool changed = false);
     void dragCard(int index, bool foil, int owner = -1, CardContext context = CardContext::General);
     // Unopened packs, each with its own Open button; returns the height used.
@@ -232,6 +234,13 @@ protected:
     virtual void pickerFilters(ImVec2 at, float width);
     virtual void inspect() = 0;
     virtual void inspectCard(int display, bool metadata = true, int modifier = 0) = 0;
+    virtual void soundCue(std::string_view) {}
+    static int cardPower(const CardView& c) {
+        constexpr std::array<int, 11> costs{0, 1, 2, 3, 4, 5, 6, 9, 13, 18, 24};
+        int sum = 0;
+        for (int s : c.sides) sum += costs[std::size_t(std::clamp(s, 0, 10))];
+        return sum;
+    }
     void style();
 
 public:

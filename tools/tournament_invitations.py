@@ -22,10 +22,10 @@ def generate_invitations(blob):
  album=fields(OWN|0x870)
  for hold,(region,venue,host) in enumerate(VENUES):
   for circuit in range(3):
-   kind=('tournament','invitational','Tessera Masters')[circuit]
+   title=('tournament invitation','invitational letter','Tessera Masters invitation')[circuit]
    opening=(f"I've heard of your games in {region}. I'd like you to join our next Tessera tournament.",f"Your reputation in {region} has earned you a place at our invitational. Expect a strong field.","You are invited to the Tessera Masters. Masters from across Skyrim will compete for our highest prize.")[circuit]
    body=f"<font face='$HandwrittenFont'>{opening}<br><br>Bring this invitation and your album to {venue}. Speak to me there to enter. You have seven days from the delivery of this letter. The closing date and prize are recorded in your album.<br><br>{host}</font>"
-   replacements={b'EDID':zstring(f'TTCG_Invitation_{hold+1}_{circuit}'),b'FULL':zstring(f'{region}: {kind} invitation'),b'MODL':zstring('Clutter\\Books\\Note01.nif'),b'DESC':zstring(body),b'INAM':struct.pack('<I',0x97788)}
+   replacements={b'EDID':zstring(f'TTCG_Invitation_{hold+1}_{circuit}'),b'FULL':zstring(f'{region}: {title}'),b'MODL':zstring('Clutter\\Books\\Note01.nif'),b'DESC':zstring(body),b'INAM':struct.pack('<I',0x97788)}
    data=[(k,replacements.get(k,v)) for k,v in album if k!=b'VMAD']
    put(OWN|0xF80+hold*3+circuit,record(OWN|0x870,0xF80+hold*3+circuit,data),b'BOOK')
   global_fields=[(b'EDID',zstring(f'TTCG_Registration_{hold+1}')),(b'FNAM',b'f'),(b'FLTV',struct.pack('<f',0))]

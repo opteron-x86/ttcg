@@ -300,7 +300,7 @@ void App::style() {
     s.ScrollbarRounding = 2;
     s.ChildBorderSize = 0;
     s.PopupRounding = 2;
-    s.PopupBorderSize = 0;
+    s.PopupBorderSize = std::max(1.f, scale);
     s.FrameRounding = s.PopupRounding = s.ScrollbarRounding = 0;
     s.Colors[ImGuiCol_Text] = ImGui::ColorConvertU32ToFloat4(p.ink);
     s.Colors[ImGuiCol_TextDisabled] = ImGui::ColorConvertU32ToFloat4(p.muted);
@@ -397,20 +397,29 @@ void App::chosenOutline(ImVec2 at, ImVec2 size) {
     d->AddRect(at - ImVec2(3, 3) * scale, at + size + ImVec2(3, 3) * scale, palette().ink, 0, 0, 1.5f * scale);
 }
 void App::card(int index, ImVec2 at, ImVec2 size, bool chosen, bool foil, int owner, int slot, bool large,
-               CardContext context) {
+               CardContext context, int modifier) {
     const auto& c = collection.cards[index];
     auto* d = ImGui::GetWindowDrawList();
     auto texture = assets.get(large ? c.art : c.thumbnail);
     const bool treated = matchAppearance.treats(owner, context);
     if ((foil || treated) && texture.id) {
-        const float t = float(ImGui::GetTime());
-        texture = renderer.material(texture, slot, foilLightSet ? foilLight.x : .5f + std::sin(t * .32f) * .36f,
-                                    foilLightSet ? foilLight.y : .5f + std::cos(t * .21f) * .27f,
+        // Per-card phase offset + subtle cursor parallax break lockstep grid shimmer.
+        const float phase = float(index % 97) * .6180339f + float(slot % 29) * .37f;
+        const float t = float(ImGui::GetTime()) + phase;
+        float lx = .5f + std::sin(t * .32f) * .36f, ly = .5f + std::cos(t * .21f) * .27f;
+        if (!foilLightSet && ImGui::IsMousePosValid()) {
+            const auto mp = ImGui::GetMousePos();
+            if (mp.x >= at.x && mp.x <= at.x + size.x && mp.y >= at.y && mp.y <= at.y + size.y) {
+                lx = std::clamp((mp.x - at.x) / std::max(1.f, size.x), .08f, .92f);
+                ly = std::clamp((mp.y - at.y) / std::max(1.f, size.y), .08f, .92f);
+            }
+        }
+        texture = renderer.material(texture, slot, foilLightSet ? foilLight.x : lx, foilLightSet ? foilLight.y : ly,
                                     foil ? face.foilStrength : 0, treated ? matchAppearance.treatment : 0,
                                     matchAppearance.strength);
     }
     if (!face.legacy()) {
-        framedCard(c, texture, at, size, chosen, owner);
+        framedCard(c, texture, at, size, chosen, owner, modifier);
         return;
     }
     d->AddRectFilled(at + ImVec2(3, 5), at + size + ImVec2(3, 5), rgb(0x000000, 55), 2);
@@ -444,8 +453,10 @@ void App::card(int index, ImVec2 at, ImVec2 size, bool chosen, bool foil, int ow
         d->AddRect(at, at + size, alpha(palette().accent, .25f), 0, 0, 1.2f * scale);
     if (chosen) chosenOutline(at, size);
     const float digitSize = 29 * unit;
+    const ImU32 digitInk = modifier > 0 ? rgb(0x9ee08c) : modifier < 0 ? rgb(0xf09284) : rgb(0xf4eedb);
     const auto number = [&](int side, ImVec2 pos) {
-        std::string value = c.sides[side] == 10 ? "A" : std::to_string(c.sides[side]);
+        const int eff = std::clamp(c.sides[side] + modifier, 1, 10);
+        std::string value = eff == 10 ? "A" : std::to_string(eff);
         auto* f = cardValueFont ? cardValueFont : bold;
         ImVec2 extent = f->CalcTextSizeA(digitSize, 1e5f, 0, value.c_str());
         pos -= extent * .5f;
@@ -470,8 +481,8 @@ void App::card(int index, ImVec2 at, ImVec2 size, bool chosen, bool foil, int ow
         // Jost and Lato are bundled in regular weight only; thicken their numerals so they hold against artwork.
         if (f == jost || f == lato)
             for (float shift : {-.55f, .55f})
-                d->AddText(f, digitSize, pos + ImVec2(shift * unit, 0), rgb(0xf4eedb), value.c_str());
-        d->AddText(f, digitSize, pos, rgb(0xf4eedb), value.c_str());
+                d->AddText(f, digitSize, pos + ImVec2(shift * unit, 0), digitInk, value.c_str());
+        d->AddText(f, digitSize, pos, digitInk, value.c_str());
     };
     for (int side = 0; side < 4; ++side) number(side, at + valueAnchor(side, size));
     const ImVec2 badge = at + ImVec2(face.classic ? size.x * .55f : 17 * unit, 19 * unit);

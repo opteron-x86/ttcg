@@ -75,19 +75,24 @@ public:
         D3D11_TEXTURE2D_DESC desc{};
         desc.Width = w;
         desc.Height = h;
-        desc.MipLevels = 1;
+        desc.MipLevels = pixels ? 0 : 1;
         desc.ArraySize = 1;
         desc.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
         desc.SampleDesc.Count = 1;
         desc.Usage = D3D11_USAGE_DEFAULT;
-        desc.BindFlags = D3D11_BIND_SHADER_RESOURCE | (pixels ? 0 : D3D11_BIND_RENDER_TARGET);
-        D3D11_SUBRESOURCE_DATA data{};
-        data.pSysMem = pixels;
-        data.SysMemPitch = w * 4;
+        desc.BindFlags = D3D11_BIND_SHADER_RESOURCE | D3D11_BIND_RENDER_TARGET;
+        desc.MiscFlags = pixels ? D3D11_RESOURCE_MISC_GENERATE_MIPS : 0;
         Ptr<ID3D11Texture2D> texture;
-        check(device->CreateTexture2D(&desc, pixels ? &data : nullptr, texture.GetAddressOf()), "Upload artwork");
+        check(device->CreateTexture2D(&desc, nullptr, texture.GetAddressOf()), "Upload artwork");
+        if (pixels) context->UpdateSubresource(texture.Get(), 0, nullptr, pixels, w * 4, 0);
+        D3D11_SHADER_RESOURCE_VIEW_DESC srv{};
+        srv.Format = desc.Format;
+        srv.ViewDimension = D3D11_SRV_DIMENSION_TEXTURE2D;
+        srv.Texture2D.MostDetailedMip = 0;
+        srv.Texture2D.MipLevels = pixels ? ~0u : 1u;
         Ptr<ID3D11ShaderResourceView> view;
-        check(device->CreateShaderResourceView(texture.Get(), nullptr, view.GetAddressOf()), "Create artwork view");
+        check(device->CreateShaderResourceView(texture.Get(), &srv, view.GetAddressOf()), "Create artwork view");
+        if (pixels) context->GenerateMips(view.Get());
         return {ImTextureID(reinterpret_cast<std::uintptr_t>(view.Detach())), w, h, std::uint64_t(w) * h * 4};
     }
     void release(Texture t) override {

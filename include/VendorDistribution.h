@@ -97,7 +97,7 @@ inline void initialize(const char* plugin) {
     std::set<RE::TESObjectCONT*> generalContainers, otherContainers;
     std::set<RE::TESObjectREFR*> generalReferences, otherReferences;
     for (auto faction : data->GetFormArray<RE::TESFaction>()) {
-        if (!faction || !faction->IsVendor()) continue;
+        if (!faction || !faction->IsVendor() || !faction->vendorData.vendorSellBuyList) continue;
         const bool general = generalGoods(faction);
         auto ref = faction->vendorData.merchantContainer;
         auto object = ref ? ref->GetBaseObject() : nullptr;

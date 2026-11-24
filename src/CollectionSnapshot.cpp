@@ -138,9 +138,19 @@ std::string json(RE::Actor* actor, bool, bool conceal) {
     out.pop_back();
     out += ",\"playUnavailableReason\":" +
            ttcg::quote(playReason.empty() && !ready ? (p && p->traveller && !ttcg::encounterReady(saved, i, gameHour())
-                                                           ? "M'aiq has played enough for now."
+                                                           ? (ttcg::isMaiq(*p) ? "M'aiq has played enough for now."
+                                                                               : "They have played enough for now.")
                                                            : "They are unavailable for another game.")
                                                     : playReason);
+    if (event) {
+        const auto cap = ttcg::tournamentDeckCap(event->circuit);
+        out +=
+            std::format(",\"tournamentCap\":{{\"power\":{},\"legendaries\":{},\"circuit\":{},\"name\":{}}}", cap.power,
+                        cap.legendaries, event->circuit, ttcg::quote(ttcg::tournamentCircuitName(event->circuit)));
+        out += ",\"deckViolation\":" + ttcg::quote(ttcg::tournamentDeckViolation(visibleDeck, event->circuit));
+    } else
+        out += ",\"tournamentCap\":null,\"deckViolation\":\"\"";
+    out += ",\"trophyHolders\":" + ttcg::trophyHoldersJson(saved);
     out += ",\"fixedWager\":" + std::to_string(fixedWager());
     out += ",\"firstMove\":" + std::to_string(actor ? firstMove : -1);
     const auto cultureHold = actorHold(actor), hour = gameHour();

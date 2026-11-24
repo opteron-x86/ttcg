@@ -72,18 +72,34 @@ inline Match imagineHiddenHand(const Match& actual, std::mt19937& rng) {
     auto belief = actual;
     if (actual.rules & Open) return belief;
     const int mover = actual.turn, other = 1 - mover;
-    std::vector<int> pool;
-    for (int i = 0; i < int(cards.size()); ++i)
-        if (cards[i].available && !cards[i].pending) pool.push_back(i);
-    if (pool.empty())
-        for (int i = 0; i < int(cards.size()); ++i) pool.push_back(i);
     // Copies of each card dealt to the other hand that are in plain sight.
     std::map<int, int> shown;
+    int tierSum = 0, tierCount = 0;
     for (int p = 0; p < 2; ++p)
         for (int h = 0; h < 5; ++h)
-            if (actual.origins[p][h] / 5 == other && actual.known(p, h, mover)) ++shown[actual.hands[p][h]];
+            if (actual.origins[p][h] / 5 == other && actual.known(p, h, mover)) {
+                const int c = actual.hands[p][h];
+                ++shown[c];
+                tierSum += cards[c].tier;
+                ++tierCount;
+            }
     for (const auto& slot : actual.board)
-        if (slot.card >= 0 && slot.origin / 5 == other) ++shown[slot.card];
+        if (slot.card >= 0 && slot.origin / 5 == other) {
+            ++shown[slot.card];
+            tierSum += cards[slot.card].tier;
+            ++tierCount;
+        }
+    const int inferredTier = tierCount ? (tierSum + tierCount / 2) / tierCount : 0;
+    std::vector<int> pool, broad;
+    for (int i = 0; i < int(cards.size()); ++i) {
+        if (!cards[i].available || cards[i].pending) continue;
+        if (cards[i].unique && inferredTier > 0 && inferredTier < 6) continue;
+        broad.push_back(i);
+        if (!inferredTier || std::abs(cards[i].tier - inferredTier) <= 2) pool.push_back(i);
+    }
+    if (pool.empty()) pool = broad;
+    if (pool.empty())
+        for (int i = 0; i < int(cards.size()); ++i) pool.push_back(i);
     for (int h = 0; h < 5; ++h) {
         if (actual.known(other, h, mover)) continue;
         int card = pool[rng() % pool.size()];
@@ -93,6 +109,13 @@ inline Match imagineHiddenHand(const Match& actual, std::mt19937& rng) {
         belief.hands[other][h] = card;
     }
     return belief;
+}
+// Normalize terminal scores against heuristic scores so one determinization that
+// reaches the final ply does not drown out non-terminal guesses by 100x.
+inline long long normalizedGuessValue(int raw) {
+    if (raw >= 10000) return 1500 + raw / 100;
+    if (raw <= -10000) return -1500 + raw / 100;
+    return raw;
 }
 // The move for whoever is to play. Against a hidden hand it imagines several hands,
 // searches each and plays the move that does best across them all: a move that
@@ -111,7 +134,8 @@ inline Move opponentMove(const Match& actual, const SearchStyle& style, std::uin
     std::map<std::array<int, 3>, long long> totals;
     for (int guess = 0; guess < guesses; ++guess) {
         const auto found = searchRoot(imagineHiddenHand(actual, rng), style.nodes / guesses, style.plies, true);
-        for (std::size_t i = 0; i < found.moves.size(); ++i) totals[key(found.moves[i])] += found.values[i];
+        for (std::size_t i = 0; i < found.moves.size(); ++i)
+            totals[key(found.moves[i])] += normalizedGuessValue(found.values[i]);
     }
     // The legal moves are the same under every guess: they depend on the mover's hand and the board.
     auto best = moves.front();

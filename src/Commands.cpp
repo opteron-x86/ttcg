@@ -221,6 +221,7 @@ void command(const char* raw) {
             interfaceNotice = campaign::interfaceSettings.set(key, value, persistInterfaceSetting)
                                   ? ""
                                   : "Couldn't save this setting.";
+            if (key == "music-volume") applyMusicVolume();
             publish();
             return;
         }
@@ -674,12 +675,19 @@ void command(const char* raw) {
             log::warn("Result sound {:06X}: playback failed", localID);
         return;
     }
+    if (verb == "sfx") {
+        std::string cue;
+        if (!(input >> cue) || (input >> extra)) return;
+        playSfx(cue);
+        return;
+    }
     if (verb == "rule") {
         std::string rule;
         if (!(input >> rule) || (input >> extra) || (!settling && screen != "lesson")) return;
         const unsigned bit = rule == "same" || rule == "samewall" ? 1u
                              : rule == "plus"                     ? 2u
                              : rule == "combo"                    ? 8u
+                             : rule == "fallenace"                ? ttcg::FallenAce
                              : rule == "legion"                   ? ttcg::Legion
                              : rule == "decimation"               ? ttcg::Decimation
                                                                   : 0u;
@@ -689,7 +697,10 @@ void command(const char* raw) {
                                            [bit](auto& stage) { return (stage.rule & bit) != 0; });
         if (!triggered) return;
         playedRuleSounds |= bit;
-        playRuleSound(bit);
+        if (bit == ttcg::FallenAce)
+            playSfx("fallen_ace");
+        else
+            playRuleSound(bit);
         return;
     }
     if (verb == "music") {
@@ -774,7 +785,18 @@ void command(const char* raw) {
             return;
         if (campaign::tournamentID) {
             const auto* e = ttcg::tournament(campaign::saved, campaign::tournamentID);
-            if (!e || campaign::tournamentVenue() != e->hold ||
+            if (!e) {
+                campaign::notice = "This tournament round is unavailable.";
+                ++revision;
+                publish();
+                return;
+            }
+            if (const auto violation = ttcg::tournamentDeckViolation(deck, e->circuit); !violation.empty()) {
+                campaign::notice = violation;
+                publish();
+                return;
+            }
+            if (campaign::tournamentVenue() != e->hold ||
                 !ttcg::startTournamentRound(campaign::saved, campaign::tournamentID, campaign::gameHour())) {
                 campaign::notice = "This tournament round is unavailable.";
                 ++revision;

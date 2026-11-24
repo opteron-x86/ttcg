@@ -37,7 +37,7 @@ The journal shows the hold’s reputation title and a Wins total. The numbers be
 
 Whiterun requires six points, three staked wins and two different opponents for Unsung; 14 points and six opponents for Recognized; 30 points, ten opponents and three Experienced-or-higher victories for Respected; 55 points, sixteen opponents and six Experienced-or-higher victories including two Experts for Famous. Legendary requires Famous and victories over all living local Masters. Smaller holds have scaled requirements. See [the full reputation rules](reference-guide.md#reputation-ranks).
 
-After rank access, daily willingness uses base chances of 95% / 90% / 80% / 60% / 30% / 12% by opponent level, plus two percentage points per reputation point (up to 35), plus 35 when Famous or Legendary, capped at 98%. Hulda and children always accept. M’aiq accepts when his personal cooldown permits a game. Daily rolls are saved until midnight. A Master’s invitation grants willingness for 24 game hours.
+After rank access, daily willingness uses base chances of 95% / 90% / 80% / 60% / 30% / 12% by opponent level, plus two percentage points per reputation point (up to 35), plus 35 when Famous or Legendary, capped at 98%. Hulda and children always accept. Travellers accept when their personal cooldown permits a game. Daily rolls are saved until midnight.
 
 ## Whiterun
 
@@ -78,9 +78,9 @@ After rank access, daily willingness uses base chances of 95% / 90% / 80% / 60% 
 | Aela the Huntress | Jorrvaskr | Expert | III × 6 · IV × 10 · V × 9 · VI × 3 · VII × 2 | 500 | Standard |
 | Olava the Feeble | Whiterun / Olava’s House | Expert | III × 9 · IV × 10 · V × 6 · VI × 3 · VII × 2 | 100 | Requires Respected |
 | Vilkas | Jorrvaskr | Expert | III × 7 · IV × 10 · V × 6 · VI × 3 · VII × 2 | 500 | Standard |
-| Kodlak Whitemane | Jorrvaskr | Master | V × 12 · VI × 14 · VII × 3 · IX × 1 | 500 | Standard; player must challenge; Ysgramor (IX) |
-| Nazeem | Whiterun | Master | V × 17 · VI × 10 · VII × 4 · VIII × 1 | 1000 | Standard; master challenger; Gentleman Jim Stacey (VIII) |
-| Ysolda | Whiterun market | Master | V × 16 · VI × 11 · VII × 2 · VIII × 1 | 250 | Whiterun Famous required to play; player must challenge; Khamira (VIII) |
+| Kodlak Whitemane | Jorrvaskr | Master | V × 12 · VI × 14 · VII × 3 · IX × 1 | 500 | Standard; Ysgramor (IX) |
+| Nazeem | Whiterun | Master | V × 17 · VI × 10 · VII × 4 · VIII × 1 | 1000 | Standard; Gentleman Jim Stacey (VIII) |
+| Ysolda | Whiterun market | Master | V × 16 · VI × 11 · VII × 2 · VIII × 1 | 250 | Whiterun Famous required to play; Khamira (VIII) |
 | Sven | Riverwood | Learner | I × 20 · II × 2 | 100 | One collection whether at home or following the player. |
 | Hod | Riverwood | Regular | I × 12 · II × 10 · III × 2 | 250 | Living character only; keep one collection if relocated. |
 | Faendal | Riverwood | Experienced | I × 1 · II × 2 · III × 17 · IV × 6 | 100 | Living character only; keep one collection if relocated. |
@@ -118,7 +118,7 @@ After rank access, daily willingness uses base chances of 95% / 90% / 80% / 60% 
 | Thadgeir | Dengeir's House | Expert | III × 10 · IV × 9 · V × 6 · VI × 2 · VII × 2 | 100 | Standard access; his delivery favour is optional. |
 | Zaria | Grave Concoctions | Expert | III × 8 · IV × 7 · V × 8 · VI × 4 · VII × 2 | 250 | Standard |
 | Angi | Angi's Camp | Master | V × 13 · VI × 13 · VII × 3 · VIII × 1 | 100 | Standard; Allena Benoch (VIII) |
-| Runil | Hall of the Dead | Master | V × 14 · VI × 13 · VII × 4 · VIII × 1 | 250 | Standard; master challenger; Vastarie (VIII) |
+| Runil | Hall of the Dead | Master | V × 14 · VI × 13 · VII × 4 · VIII × 1 | 250 | Standard; Vastarie (VIII) |
 | Delacourt | Dead Man's Drink, Falkreath | Regular | I × 10 · II × 11 · III × 3 | 100 | Standard |
 | Llewellyn the Nightingale | Lakeview Manor | Experienced | II × 3 · III × 19 · IV × 4 | 250 | Available once naturally hired and enabled. |
 | Oriella | Heljarchen Hall | Regular | I × 11 · II × 10 · III × 4 | 100 | Available once naturally hired and enabled. |
@@ -156,9 +156,9 @@ After rank access, daily willingness uses base chances of 95% / 90% / 80% / 60% 
 | Captain Aldis | Castle Dour | Expert | III × 7 · IV × 9 · V × 9 · VI × 2 · VII × 1 · VIII × 1 | 500 | Standard; Caius Cosades (VIII) |
 | Endarie | Radiant Raiment | Expert | III × 7 · IV × 8 · V × 9 · VI × 3 · VII × 1 | 500 | Standard access; no Guild or court membership requirement. Skill is a design choice, not a consequence of wealth. |
 | Pantea Ateia | Bards College | Expert | III × 6 · IV × 9 · V × 8 · VI × 3 · VII × 2 | 500 | Standard |
-| Sybille Stentor | Blue Palace | Master | V × 14 · VI × 13 · VII × 3 · VIII × 1 | 500 | Standard; master challenger; Lamae Bal (VIII) |
+| Sybille Stentor | Blue Palace | Master | V × 14 · VI × 13 · VII × 3 · VIII × 1 | 500 | Standard; Lamae Bal (VIII) |
 | Taarie | Radiant Raiment | Master | V × 16 · VI × 11 · VII × 4 · IX × 1 | 500 | Standard; Ayrenn (IX) |
-| Viarmo | Bards College | Master | V × 16 · VI × 11 · VII × 3 · VIII × 1 | 500 | Standard; master challenger; Queen Barenziah (VIII) |
+| Viarmo | Bards College | Master | V × 16 · VI × 11 · VII × 3 · VIII × 1 | 500 | Standard; Queen Barenziah (VIII) |
 | Aia Arria | Bards College | Regular | I × 9 · II × 13 · III × 3 | 100 | Standard |
 | Ataf | Bards College | Learner | I × 20 · II × 2 | 100 | Standard |
 | Jorn | Bards College | Experienced | II × 4 · III × 19 · IV × 4 | 100 | Wait for performances and quest scenes to finish. |
@@ -195,7 +195,7 @@ After rank access, daily willingness uses base chances of 95% / 90% / 80% / 60% 
 | Lami | Thaumaturgist’s Hut | Expert | III × 7 · IV × 9 · V × 9 · VI × 3 · VII × 1 | 250 | Standard |
 | Sorli the Builder | Stonehills / political relocation | Expert | III × 9 · IV × 8 · V × 7 · VI × 4 · VII × 1 | 1000 | Standard |
 | Teeba-Ei | Stonehills / political relocation | Expert | III × 7 · IV × 7 · V × 9 · VI × 4 · VII × 2 · VIII × 1 | 250 | Standard; Swims-at-Night (VIII) |
-| Falion | Morthal | Master | V × 15 · VI × 11 · VII × 4 · IX × 1 | 500 | Standard; master challenger; Mannimarco, King of Worms (IX) |
+| Falion | Morthal | Master | V × 15 · VI × 11 · VII × 4 · IX × 1 | 500 | Standard; Mannimarco, King of Worms (IX) |
 | Idgrod Ravencrone | Highmoon Hall / political relocation | Master | V × 17 · VI × 11 · VII × 2 · IX × 1 | 1000 | Standard; Gyron Vardengroet (IX) |
 
 ## The Pale
@@ -223,7 +223,7 @@ After rank access, daily willingness uses base chances of 95% / 90% / 80% / 60% 
 | Erandur | Nightcaller Temple | Expert | III × 10 · IV × 8 · V × 7 · VI × 2 · VII × 1 | 100 | Complete Waking Nightmare with the Skull destroyed; Erandur must survive |
 | Fultheim | Nightgate Inn | Expert | III × 6 · IV × 9 · V × 9 · VI × 3 · VII × 2 | 100 | Use the Nightgate resident, not Fultheim the Fearless. Respect hostility, including his reaction to Thalmor clothing. |
 | Frida | The Mortar and Pestle | Master | V × 15 · VI × 12 · VII × 2 · VIII × 1 | 250 | Standard; Sails-Through-Storms (VIII) |
-| Madena | The White Hall / political relocation | Master | V × 17 · VI × 11 · VII × 2 · VIII × 1 | 500 | Standard; master challenger; Felldir the Old (VIII) |
+| Madena | The White Hall / political relocation | Master | V × 17 · VI × 11 · VII × 2 · VIII × 1 | 500 | Standard; Felldir the Old (VIII) |
 | Vantus Loreius | Loreius Farm, The Pale | Regular | I × 13 · II × 10 · III × 3 | 250 | Use the living actor, not the alternate corpse record; quest arguments take priority. Living character only; keep one collection if relocated. |
 | Curwe | Loreius Farm, The Pale | Learner | I × 20 · II × 2 | 250 | Use the living actor, not the alternate corpse record; quest arguments take priority. Living character only; keep one collection if relocated. |
 | Silus Vesuius | Dawnstar | Regular | I × 12 · II × 11 · III × 2 | 250 | Only after naturally enabled; no interference with his quest. |
@@ -259,9 +259,9 @@ After rank access, daily willingness uses base chances of 95% / 90% / 80% / 60% 
 | Mjoll the Lioness | Riften | Expert | III × 9 · IV × 9 · V × 8 · VI × 2 · VII × 1 · VIII × 1 | 100 | Standard; Tazkad the Packmaster (VIII) |
 | Tonilia | The Ragged Flagon | Expert | III × 7 · IV × 7 · V × 8 · VI × 4 · VII × 2 | 500 | Standard |
 | Vex | The Ragged Flagon | Expert | III × 10 · IV × 9 · V × 6 · VI × 4 · VII × 1 | 250 | Standard |
-| Delvin Mallory | The Ragged Flagon | Master | V × 17 · VI × 10 · VII × 3 · VIII × 1 | 500 | Standard; master challenger; Ungolim the Listener (VIII) |
+| Delvin Mallory | The Ragged Flagon | Master | V × 17 · VI × 10 · VII × 3 · VIII × 1 | 500 | Standard; Ungolim the Listener (VIII) |
 | Froki Whetted-Blade | Froki's Shack | Master | V × 15 · VI × 11 · VII × 3 · IX × 1 | 100 | His trials are optional for ordinary games; no God cards or guaranteed legendary prize.; Jurgen Windcaller (IX) |
-| Madesi | Riften market | Master | V × 15 · VI × 11 · VII × 3 · VIII × 1 | 100 | Standard; master challenger; Red Bramman (VIII) |
+| Madesi | Riften market | Master | V × 15 · VI × 11 · VII × 3 · VIII × 1 | 100 | Standard; Red Bramman (VIII) |
 | Lynly Star-Sung | Vilemyr Inn, Ivarstead | Regular | I × 11 · II × 13 · III × 2 | 100 | Instrumentalist; do not depend on bard class or singer faction. |
 | Avrusa Sarethi | Sarethi Farm, The Rift | Experienced | I × 2 · II × 2 · III × 17 · IV × 5 | 250 | Living character only; keep one collection if relocated. |
 | Aduri Sarethi | Sarethi Farm, The Rift | Learner | I × 19 · II × 3 | 100 | Living character only; keep one collection if relocated. |
@@ -300,7 +300,7 @@ After rank access, daily willingness uses base chances of 95% / 90% / 80% / 60% 
 | Thorgar | Whistling Mine | Expert | III × 9 · IV × 8 · V × 6 · VI × 3 · VII × 2 | 100 | Standard access; no College requirement. |
 | Tolfdir | College of Winterhold | Expert | III × 10 · IV × 7 · V × 7 · VI × 3 · VII × 2 | 250 | Standard |
 | Nelacar | The Frozen Hearth | Master | V × 13 · VI × 12 · VII × 4 · VIII × 1 | 500 | Standard; Naryu Virian (VIII) |
-| Urag gro-Shub | Arcanaeum | Master | V × 15 · VI × 13 · VII × 3 · VIII × 1 | 500 | Standard; master challenger; Zumog Phoom (VIII) |
+| Urag gro-Shub | Arcanaeum | Master | V × 15 · VI × 13 · VII × 3 · VIII × 1 | 500 | Standard; Zumog Phoom (VIII) |
 | Phinis Gestor | College of Winterhold | Expert | III × 12 · IV × 8 · V × 6 · VI × 2 · VII × 1 | 500 | No membership requirement; world access, hostility and scene checks still apply. |
 | Drevis Neloren | College of Winterhold | Experienced | I × 1 · II × 4 · III × 18 · IV × 5 | 500 | No membership requirement; world access, hostility and scene checks still apply. |
 | Sergius Turrianus | College of Winterhold | Regular | I × 8 · II × 14 · III × 2 | 250 | No membership requirement; world access, hostility and scene checks still apply. |
@@ -338,7 +338,7 @@ After rank access, daily willingness uses base chances of 95% / 90% / 80% / 60% 
 | Torbjorn Shatter-Shield | Windhelm | Expert | III × 10 · IV × 10 · V × 6 · VI × 3 · VII × 1 | 250 | Standard |
 | Brunwulf Free-Winter | Windhelm | Master | V × 15 · VI × 13 · VII × 3 · VIII × 1 | 1000 | Standard; Modryn Oreyn (VIII) |
 | Niranye | Windhelm market | Master | V × 12 · VI × 14 · VII × 4 · VIII × 1 | 500 | No Thieves Guild membership requirement; block hostile/confrontation states during Summerset Shadows.; Razum-Dar (VIII) |
-| Wuunferth the Unliving | Palace of the Kings | Master | V × 16 · VI × 12 · VII × 2 · VIII × 1 | 500 | Unavailable during the relevant Blood on the Ice imprisonment; master challenger; Hannibal Traven (VIII) |
+| Wuunferth the Unliving | Palace of the Kings | Master | V × 16 · VI × 12 · VII × 2 · VIII × 1 | 500 | Unavailable during the relevant Blood on the Ice imprisonment; Hannibal Traven (VIII) |
 | Annekke Crag-Jumper | Darkwater Crossing | Experienced | I × 1 · II × 3 · III × 19 · IV × 5 | 250 | Living character only; keep one collection if relocated. |
 
 ## The Reach
@@ -371,7 +371,7 @@ After rank access, daily willingness uses base chances of 95% / 90% / 80% / 60% 
 | Hamal | Temple of Dibella | Expert | III × 7 · IV × 8 · V × 8 · VI × 4 · VII × 1 | 250 | The Heart of Dibella stage 200+ |
 | Yngvar the Singer | Markarth / the Blue Palace | Expert | III × 8 · IV × 7 · V × 9 · VI × 3 · VII × 2 | 250 | Standard |
 | Bothela | The Hag's Cure | Master | V × 11 · VI × 14 · VII × 4 · IX × 1 | 250 | Standard access.; Selene (IX) |
-| Calcelmo | Understone Keep | Master | V × 12 · VI × 13 · VII × 4 · VIII × 1 | 500 | Standard; master challenger; The Stonekeeper (VIII) |
+| Calcelmo | Understone Keep | Master | V × 12 · VI × 13 · VII × 4 · VIII × 1 | 500 | Standard; The Stonekeeper (VIII) |
 | Moth gro-Bagol | Understone Keep forge | Master | V × 16 · VI × 11 · VII × 3 · IX × 1 | 250 | Standard; Gortwog gro-Nagorm (IX) |
 | Ogmund | Silver-Blood Inn, Markarth | Experienced | II × 4 · III × 17 · IV × 5 | 250 | Retain hostility and quest-scene checks. |
 
@@ -402,9 +402,9 @@ After rank access, daily willingness uses base chances of 95% / 90% / 80% / 60% 
 | Elynea Mothren | Tel Mithryn | Expert | III × 7 · IV × 9 · V × 8 · VI × 4 · VII × 1 | 250 | Standard |
 | Fanari Strong-Voice | Skaal Village | Expert | III × 8 · IV × 8 · V × 8 · VI × 3 · VII × 1 | 100 | The Fate of the Skaal stage 70+ |
 | Teldryn Sero | The Retching Netch | Expert | III × 6 · IV × 9 · V × 8 · VI × 4 · VII × 1 · VIII × 1 | 100 | Standard; Bolvyn Venim (VIII) |
-| Adril Arano | Raven Rock | Master | V × 14 · VI × 14 · VII × 3 · IX × 1 | 500 | Standard; master challenger; Indoril Nerevar (IX) |
-| Frea | Skaal Village | Master | V × 16 · VI × 11 · VII × 2 · VIII × 1 | 100 | The Fate of the Skaal stage 70+; master challenger; Lyris Titanborn (VIII) |
-| Neloth | Tel Mithryn | Master | V × 14 · VI × 13 · VII × 3 · VIII × 1 | 1000 | Standard; master challenger; Saint Jiub (VIII) |
+| Adril Arano | Raven Rock | Master | V × 14 · VI × 14 · VII × 3 · IX × 1 | 500 | Standard; Indoril Nerevar (IX) |
+| Frea | Skaal Village | Master | V × 16 · VI × 11 · VII × 2 · VIII × 1 | 100 | The Fate of the Skaal stage 70+; Lyris Titanborn (VIII) |
+| Neloth | Tel Mithryn | Master | V × 14 · VI × 13 · VII × 3 · VIII × 1 | 1000 | Standard; Saint Jiub (VIII) |
 | Elder Othreloth | Raven Rock Temple | Expert | III × 8 · IV × 8 · V × 7 · VI × 3 · VII × 2 | 250 | Review dialogue, voice and quest scenes. |
 
 ## Travellers

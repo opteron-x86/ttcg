@@ -19,7 +19,7 @@ void recordResult(const ttcg::Result& result) {
         campaign::recordGame(actor.get(), s[0] == s[1] ? -1 : s[0] > s[1] ? 0 : 1);
     }
     checkpointMatch();
-    playSound("UIMenuFocus");
+    playSfx("place");
 }
 // Game thread: play the move a search chose for the table as it stood at `stateRevision`.
 void applyAIMove(ttcg::Move move, std::uint64_t token, std::uint64_t round, std::uint64_t stateRevision) {

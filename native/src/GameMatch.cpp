@@ -206,13 +206,30 @@ void GameApp::lobby(ImVec2 at, ImVec2 size) {
         ay += 72 * scale;
     }
     const bool complete = std::all_of(collection.deck.begin(), collection.deck.end(), [](auto id) { return id != 0; });
+    const auto& tcap = member(c, "tournamentCap");
+    const std::string violation = label(c, "deckViolation");
+    if (tcap.is_object()) {
+        int totalPower = 0, totalLegs = 0;
+        for (auto id : collection.deck)
+            if (const int ci = collection.index(id); ci >= 0) {
+                totalPower += cardPower(collection.cards[ci]);
+                totalLegs += collection.cards[ci].rarity == "Legendary";
+            }
+        const int maxPower = number(tcap, "power"), maxLegs = number(tcap, "legendaries");
+        const std::string budget = label(tcap, "name") + " budget: Power " + std::to_string(totalPower) + "/" +
+                                   std::to_string(maxPower) + " · Legendaries " + std::to_string(totalLegs) + "/" +
+                                   std::to_string(maxLegs);
+        text(ImVec2(first, y + h + 38 * scale), violation.empty() ? budget : violation, 15,
+             violation.empty() ? palette().muted : lossInk(), left);
+    }
+    const bool legalTournament = violation.empty();
     const bool ready = !pendingCommand && !offer && !number(c, "ruleRequest") &&
-                       (!complete || (flag(c, "canPlay") && fixed <= affordable));
-    const bool play = button("play", complete ? "Play" : "Complete deck", ImVec2(terms.x, ay),
-                             ImVec2(panel, 50 * scale), true, ready);
+                       (!complete || !legalTournament || (flag(c, "canPlay") && fixed <= affordable));
+    const char* playLabel = !complete ? "Complete deck" : !legalTournament ? "Adjust deck" : "Play";
+    const bool play = button("play", playLabel, ImVec2(terms.x, ay), ImVec2(panel, 50 * scale), true, ready);
     preferFocus();
     if (play) {
-        if (!complete) {
+        if (!complete || !legalTournament) {
             tab = 1;
             deckSlot = -1;
             send("browse", "album");
@@ -565,21 +582,30 @@ std::pair<ImVec2, ImVec2> GameApp::table(const Json& data, ImVec2 at, ImVec2 siz
                         d->AddRect(pos - ImVec2(padding, padding), pos + ImVec2(hw + padding, hh + padding),
                                    fade(colour, firstGlow * .065f * (1 - r / 17.f)), padding, 0, 2 * scale);
                     }
-                // The chosen card rises out of the hand; a hovered one stirs.
+                // Smoothly ease hand card hover and selection lifts.
                 const bool hovered = hittable && selectable && ImGui::IsItemHovered();
-                const ImVec2 drawn = pos - ImVec2(0, stack ? 0 : (selected ? 9 : hovered ? 4 : 0) * scale);
+                const float targetLift = stack ? 0.f : (selected ? 9.f : hovered ? 4.f : 0.f);
+                const float dt = std::clamp(ImGui::GetIO().DeltaTime, 0.f, .1f);
+                float& liftNow = handLift[player][h];
+                liftNow += (targetLift - liftNow) * (1.f - std::exp(-18.f * dt));
+                const ImVec2 drawn = pos - ImVec2(0, liftNow * scale);
                 if (!stack) softShadow(drawn, ImVec2(hw, hh), selected ? 1.5f : .8f, selected ? 14 : 8);
+                const int hMod = itemNumber(
+                    member(data, "handModifiers").is_array() ? member(data, "handModifiers")[player] : Json{}, h, 0);
                 displayCard(display, drawn, ImVec2(hw, hh),
                             selected || (hittable && ImGui::IsItemFocused() && ImGui::GetIO().NavVisible), player,
-                            (demo ? MaterialSlot::demoHands : MaterialSlot::hands) + player * 5 + h,
-                            itemNumber(member(data, "handModifiers").is_array() ? member(data, "handModifiers")[player]
-                                                                                : Json{},
-                                       h, 0),
-                            false, CardContext::Hand);
+                            (demo ? MaterialSlot::demoHands : MaterialSlot::hands) + player * 5 + h, hMod, false,
+                            CardContext::Hand);
+                if (!demo && display >= 0 && ImGui::IsItemHovered() && !animating) cardHoverTooltip(display, hMod);
             }
-            if (forced >= 0 && player == 0 && forced == h)
-                text(pos + ImVec2(hw / 2, hh - 20 * scale), number(data, "rules") & 512 ? "Order" : "Chaos", 15,
-                     palette().accent, 0, true);
+            if (forced >= 0 && player == 0 && forced == h) {
+                const char* tag = number(data, "rules") & 512 ? "Order" : "Chaos";
+                const float tw = font()->CalcTextSizeA(15 * scale, 1e5f, 0, tag).x + 14 * scale;
+                const ImVec2 tp(pos.x + (hw - tw) * .5f, pos.y - 24 * scale);
+                d->AddRectFilled(tp, tp + ImVec2(tw, 22 * scale), IM_COL32(10, 12, 12, 225), 11 * scale);
+                d->AddRect(tp, tp + ImVec2(tw, 22 * scale), palette().accent, 11 * scale, 0, std::max(1.f, scale));
+                text(tp + ImVec2(tw * .5f, 3 * scale), tag, 15, palette().accent, 0, true);
+            }
             ImGui::PopID();
         }
     }
@@ -624,6 +650,18 @@ std::pair<ImVec2, ImVec2> GameApp::table(const Json& data, ImVec2 at, ImVec2 siz
                         const double progress = (elapsed - start - labelDelay) / .4;
                         if (progress < .5) owner = 1 - owner;
                         if (progress >= 0 && progress < 1) {
+                            if (!demo) {
+                                const auto rev = state.value("revision", std::uint64_t(0));
+                                if (flipSoundRev != rev) {
+                                    flipSoundRev = rev;
+                                    flipSoundMask = 0;
+                                }
+                                const unsigned bit = 1u << (i * 9 + square);
+                                if (!(flipSoundMask & bit)) {
+                                    flipSoundMask |= bit;
+                                    soundCue("flip");
+                                }
+                            }
                             turnWidth = std::max(.025f, float(std::abs(std::cos(progress * std::numbers::pi))));
                             lift = float(std::sin(progress * std::numbers::pi));
                         }
@@ -657,8 +695,9 @@ std::pair<ImVec2, ImVec2> GameApp::table(const Json& data, ImVec2 at, ImVec2 siz
                 d->AddRect(pos, pos + cardSize, fade(taker, .75f + .25f * breath), 0, 0, std::max(2.f, 3 * scale));
                 cornerMarks(pos, cardSize, taker, 16, 5);
             }
-            if ((hit || inspectRequested()) && !busy)
-                inspectCard(number(cell, "card", -1), true, itemNumber(member(data, "modifiers"), square, 0));
+            const int cellCard = number(cell, "card", -1), cellMod = itemNumber(member(data, "modifiers"), square, 0);
+            if (!demo && cellCard >= 0 && ImGui::IsItemHovered() && !animating) cardHoverTooltip(cellCard, cellMod);
+            if ((hit || inspectRequested()) && !busy) inspectCard(cellCard, true, cellMod);
         } else {
             if (slot.id)
                 d->AddImage(slot.id, pos, pos + cardSize, ImVec2(0, 0), ImVec2(1, 1), strength);
@@ -751,18 +790,65 @@ std::pair<ImVec2, ImVec2> GameApp::table(const Json& data, ImVec2 at, ImVec2 siz
         const auto target =
             boardAt + ImVec2(11 * scale + (q % 3) * (tileW + gap), 11 * scale + (q / 3) * (tileH + gap));
         const auto source = handPositions[clock.placedPlayer][clock.placedHand];
-        const float t = 1 - std::pow(1 - std::clamp(float(elapsed / .36), 0.f, 1.f), 3);
-        displayCard(number(data["board"][q], "card", -1), source + (target - source) * t,
-                    ImVec2(hw, hh) + (ImVec2(tileW, tileH) - ImVec2(hw, hh)) * t, false, clock.placedPlayer,
-                    MaterialSlot::placing, 0, false, t < .5f ? CardContext::Hand : CardContext::Board);
+        const float rawT = std::clamp(float(elapsed / .36), 0.f, 1.f);
+        const float t = 1 - std::pow(1 - rawT, 3);
+        const float arc = std::sin(rawT * std::numbers::pi_v<float>);
+        const ImVec2 baseSize = ImVec2(hw, hh) + (ImVec2(tileW, tileH) - ImVec2(hw, hh)) * t;
+        const ImVec2 drawSize = baseSize * (1.f + .08f * arc);
+        const ImVec2 center = source + (target - source) * t + baseSize * .5f;
+        const ImVec2 drawAt = center - drawSize * .5f;
+        softShadow(drawAt, drawSize, .8f + 1.1f * arc, 8 + 10 * arc);
+        const bool hiddenPlay = clock.placedPlayer == 1 && !(number(data, "rules") & 16);
+        const int shownCard = hiddenPlay && rawT < .45f ? -2 : number(data["board"][q], "card", -1);
+        const int vStart = d->VtxBuffer.Size;
+        displayCard(shownCard, drawAt, drawSize, false, clock.placedPlayer, MaterialSlot::placing, 0, false,
+                    t < .5f ? CardContext::Hand : CardContext::Board);
+        if (hiddenPlay && rawT > .25f && rawT < .65f) {
+            const float flipT = (rawT - .25f) / .40f;
+            scaleVertices(vStart, center,
+                          ImVec2(std::max(.04f, std::abs(std::cos(flipT * std::numbers::pi_v<float>))), 1.f));
+        }
     }
+    // Draw glowing touching-edge connectors during Same / Plus trigger highlights.
+    if (animating && clock.placedSquare >= 0) {
+        const auto& stages = arrayMember(animation, "stages");
+        for (int i = 0; i < int(stages.size()); ++i) {
+            const auto& stage = stages[i];
+            const auto title = label(stage, "label");
+            if (title.find("Same") == std::string::npos && title.find("Plus") == std::string::npos) continue;
+            const double start = clock.stageStarts[i];
+            if (elapsed < start || elapsed >= start + .76) continue;
+            const int hl = number(stage, "highlights");
+            const int q = clock.placedSquare;
+            const auto qPos =
+                boardAt + ImVec2(11 * scale + (q % 3) * (tileW + gap), 11 * scale + (q / 3) * (tileH + gap));
+            const float pulse = float(std::sin((elapsed - start) / .76 * std::numbers::pi));
+            const ImU32 beam = fade(palette().accent, .85f * pulse);
+            constexpr int dr[]{-1, 0, 1, 0}, dc[]{0, 1, 0, -1};
+            for (int side = 0; side < 4; ++side) {
+                const int nr = q / 3 + dr[side], nc = q % 3 + dc[side];
+                if (nr < 0 || nr > 2 || nc < 0 || nc > 2) continue;
+                const int n = nr * 3 + nc;
+                if (!(hl & (1 << n))) continue;
+                const auto nPos = boardAt + ImVec2(11 * scale + nc * (tileW + gap), 11 * scale + nr * (tileH + gap));
+                const ImVec2 a = qPos + valueAnchor(side, ImVec2(tileW, tileH));
+                const ImVec2 b = nPos + valueAnchor((side + 2) % 4, ImVec2(tileW, tileH));
+                d->AddLine(a, b, fade(palette().accent, .32f * pulse), 10 * scale);
+                d->AddLine(a, b, beam, 3.2f * scale);
+                d->AddCircle(a, tileW * .095f, beam, 24, 2.2f * scale);
+                d->AddCircle(b, tileW * .095f, beam, 24, 2.2f * scale);
+            }
+        }
+    }
+    const ImU32 bannerGround = lightGround() ? IM_COL32(28, 22, 16, 255) : palette().background;
     if (demo && animating) {
         for (int i = 0; i < int(arrayMember(animation, "stages").size()); ++i) {
             const auto& stage = animation["stages"][i];
             const auto title = label(stage, "label");
             if (!title.empty() && elapsed >= clock.stageStarts[i] && elapsed < clock.stageStarts[i] + .76) {
                 drawAnnouncement(d, font(), boardAt, ImVec2(boardW, boardH), scale, title,
-                                 float((elapsed - clock.stageStarts[i]) / .76), title == "Combo" ? "combo" : "rule");
+                                 float((elapsed - clock.stageStarts[i]) / .76), title == "Combo" ? "combo" : "rule",
+                                 false, bannerGround, palette().accent);
             }
         }
     }
@@ -797,8 +883,16 @@ void GameApp::matchPanel(ImVec2 at, ImVec2 size) {
         text(ImVec2(boardAt.x + boardSize.x * .5f, foot.y - 7 * scale), status, 21, controlColour(yours ? 0 : 1, true),
              0, true);
     const auto group = label(state, "activeGroup");
-    if (!group.empty())
-        text(foot, group + " " + (number(state, "groupModifier") > 0 ? "+1" : "−1"), 18, palette().accent);
+    if (!group.empty()) {
+        const std::string gLabel = group + " " + (number(state, "groupModifier") > 0 ? "+1" : "−1");
+        const float gw = font()->CalcTextSizeA(18 * scale, 1e5f, 0, gLabel.c_str()).x + 20 * scale;
+        const ImVec2 gp = foot + ImVec2(0, -6 * scale);
+        auto* d = ImGui::GetWindowDrawList();
+        const ImU32 gTone = number(state, "groupModifier") > 0 ? gainInk() : lossInk();
+        d->AddRectFilled(gp, gp + ImVec2(gw, 30 * scale), fade(gTone, .16f), 15 * scale);
+        d->AddRect(gp, gp + ImVec2(gw, 30 * scale), fade(gTone, .75f), 15 * scale, 0, std::max(1.2f, scale));
+        text(gp + ImVec2(10 * scale, 4 * scale), gLabel, 18, gTone);
+    }
     if (button("reference", "Rules", foot + ImVec2(size.x - 100 * scale, -7 * scale), ImVec2(100, 32) * scale, false,
                !presentation.pending(state))) {
         showRuleReference = true;
@@ -853,8 +947,9 @@ void GameApp::matchPanel(ImVec2 at, ImVec2 size) {
             result = true;
         }
     }
+    const ImU32 bannerGround = lightGround() ? IM_COL32(28, 22, 16, 255) : palette().background;
     drawAnnouncement(ImGui::GetWindowDrawList(), font(), boardAt, boardSize, scale, callout,
-                     float((elapsed - start) / duration), tone, result);
+                     float((elapsed - start) / duration), tone, result, bannerGround, palette().accent);
 }
 void GameApp::ruleSounds(const Json& data, Presentation& clock) {
     const double elapsed = ImGui::GetTime() - clock.start;
@@ -863,9 +958,10 @@ void GameApp::ruleSounds(const Json& data, Presentation& clock) {
             // A label can name several rules ("Same Wall / Plus"): one sound for each.
             // "Same Wall" also contains "same", which is not a second rule.
             auto name = lower(label(data["stages"][i], "label"));
-            for (const auto& pair : std::array<std::pair<const char*, const char*>, 6>{{{"same wall", "samewall"},
+            for (const auto& pair : std::array<std::pair<const char*, const char*>, 7>{{{"same wall", "samewall"},
                                                                                         {"same", "same"},
                                                                                         {"plus", "plus"},
+                                                                                        {"fallen ace", "fallenace"},
                                                                                         {"combo", "combo"},
                                                                                         {"legion", "legion"},
                                                                                         {"decimation", "decimation"}}})
@@ -877,16 +973,30 @@ void GameApp::ruleSounds(const Json& data, Presentation& clock) {
         }
 }
 void GameApp::tickPresentation() {
-    if (!sourceReady || !presentation.pending(state)) return;
+    if (!sourceReady || !presentation.pending(state)) {
+        swapSoundPlayed = false;
+        suddenDeathSoundPlayed = false;
+        return;
+    }
     const double elapsed = ImGui::GetTime() - presentation.start;
     const double swap =
         flag(state, "opening") && itemNumber(member(state, "swapped"), 0) >= 0 && number(state, "redeals") == 0 ? 2.2
                                                                                                                 : 0;
+    if (swap > 0 && !swapSoundPlayed) {
+        swapSoundPlayed = true;
+        soundCue("swap");
+    }
     if (flag(state, "opening") && !presentation.openingSound && elapsed >= swap + 1.15) {
         send("opening", {}, false);
         presentation.openingSound = true;
     }
     ruleSounds(state, presentation);
+    const double stagesEnd =
+        presentation.duration - (flag(state, "suddenDeath") ? 1.6 : 0) - (label(state, "phase") == "result" ? 1.8 : 0);
+    if (flag(state, "suddenDeath") && !suddenDeathSoundPlayed && elapsed >= stagesEnd) {
+        suddenDeathSoundPlayed = true;
+        soundCue("sudden_death");
+    }
     if (label(state, "phase") == "result" && !presentation.resultSound && elapsed >= presentation.duration - 1.8) {
         send("result", {}, false);
         presentation.resultSound = true;

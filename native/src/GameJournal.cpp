@@ -25,10 +25,45 @@ void GameApp::journal(ImVec2 at, ImVec2 size) {
             journalQuery[0] = 0;
         }
     }
+    const auto& trophies = arrayMember(c, "trophyHolders");
+    if (!trophies.empty()) {
+        if (chapter("trophies", "Trophies (" + std::to_string(trophies.size()) + ")", ImGui::GetCursorScreenPos(),
+                    ImVec2(navWidth, 43 * scale), journalHold == 100)) {
+            journalHold = 100;
+            journalPlayer = -1;
+            journalQuery[0] = 0;
+        }
+    }
     ImGui::PopStyleVar();
     ImGui::EndChild();
     auto mid = at + ImVec2(nav + gap, 0);
     float width = size.x - nav - gap;
+    if (journalHold == 100) {
+        text(mid, "Trophies held by players", 32, palette().accent);
+        float ty = mid.y + 53 * scale;
+        text(ImVec2(mid.x, ty), "Tournament trophies currently in other players' collections.", 18, palette().muted);
+        ty += 34 * scale;
+        line(ImVec2(mid.x, ty), ImVec2(mid.x + width, ty));
+        ty += 16 * scale;
+        ImGui::SetCursorScreenPos(ImVec2(mid.x, ty));
+        ImGui::BeginChild("trophy-holders", ImVec2(width, at.y + size.y - ty), ImGuiChildFlags_NavFlattened);
+        ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(0, 8 * scale));
+        const float rowH = 68 * scale, rowW = ImGui::GetContentRegionAvail().x - 12 * scale;
+        for (int idx = 0; idx < int(trophies.size()); ++idx) {
+            const auto& t = trophies[idx];
+            const auto pos = ImGui::GetCursorScreenPos();
+            const std::string detail =
+                label(t, "holder") + " · " + label(t, "location") + " (" + label(t, "hold") + ")";
+            if (chapter("trophy-" + std::to_string(idx), label(t, "cardName"), pos, ImVec2(rowW, rowH), false, detail,
+                        120 * scale))
+                inspectCard(number(t, "card", -1));
+            textRight(pos + ImVec2(rowW - 14 * scale, 16 * scale),
+                      "Tier " + std::string(tierNumeral(number(t, "tier"))), 15, rarityInk("Legendary"));
+        }
+        ImGui::PopStyleVar();
+        ImGui::EndChild();
+        return;
+    }
     const Json* chosen = nullptr;
     for (const auto& h : regions)
         if (number(h, "id") == journalHold) chosen = &h;
@@ -46,9 +81,14 @@ void GameApp::journal(ImVec2 at, ImVec2 size) {
     }
     line(ImVec2(mid.x, y), ImVec2(mid.x + width, y));
     y += 15 * scale;
+    const bool hasJournalQuery = journalQuery[0] != 0;
+    const float journalClearW = hasJournalQuery ? 34 * scale : 0.f;
     ImGui::SetCursorScreenPos(ImVec2(mid.x, y));
-    ImGui::SetNextItemWidth(width - 205 * scale);
+    ImGui::SetNextItemWidth(width - 205 * scale - journalClearW);
     ImGui::InputTextWithHint("##players", "Find a player", journalQuery, sizeof(journalQuery));
+    if (hasJournalQuery &&
+        button("clear-journal-search", "×", ImVec2(mid.x + width - 235 * scale, y), ImVec2(30, 38) * scale))
+        journalQuery[0] = 0;
     ImGui::SetCursorScreenPos(ImVec2(mid.x + width - 190 * scale, y));
     select("##player-filter", journalFilter, {"All players", "Played", "Unplayed"}, 190 * scale);
     y += 60 * scale;

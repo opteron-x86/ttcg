@@ -14,8 +14,13 @@ bool openShop(RE::Actor* actor) {
     auto& m = saved.merchants[key];
     ShopBank bank(key);
     ttcg::recoverShop(saved, m, bank);
-    ttcg::refreshShop(m, key, gameHour(), actorHold(actor), shop.specialist);
-    if (saved.goldCredit || m.goldCredit) shop.notice = ttcg::shopMessage(ttcg::ShopResult::Pending);
+    const unsigned maxTier = shop.specialist ? ttcg::specialistMaxTier(ttcg::maxLocalReputationRank(saved)) : 7u;
+    ttcg::refreshShop(m, key, gameHour(), actorHold(actor), shop.specialist, maxTier);
+    if (saved.goldCredit || m.goldCredit)
+        shop.notice = ttcg::shopMessage(ttcg::ShopResult::Pending);
+    else if (shop.specialist && maxTier < 7)
+        shop.notice = maxTier < 5 ? "Reach Recognized reputation to unlock specialist Tiers IV–V."
+                                  : "Reach Respected reputation to unlock specialist Tiers VI–VII.";
     return true;
 }
 bool shopAvailable(RE::Actor* actor) {
@@ -58,6 +63,7 @@ bool shopCommand(RE::Actor* actor, std::istringstream& input) {
                                         ttcg::displayCardID(index), quantity, confirm);
     shop.notice = ttcg::shopMessage(result);
     if (result == ttcg::ShopResult::Done) {
+        tessera_plugin::playSfx(action == "sell" ? "shop_sell" : "shop_buy");
         shop.notice = (action == "sell"      ? "Sold "
                        : action == "buyback" ? "Bought back "
                                              : "Bought ") +

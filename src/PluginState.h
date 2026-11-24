@@ -96,7 +96,9 @@ unsigned heldHotkeyModifiers();
 
 // Music.cpp
 void playSound(const char* editorID);
+void playSfx(std::string_view event);
 void playRuleSound(unsigned bit);
+void applyMusicVolume();
 std::uint64_t musicTime();
 void scanMusicFolder();
 void stopMusic();

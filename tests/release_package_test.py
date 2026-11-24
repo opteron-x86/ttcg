@@ -26,6 +26,7 @@ class ReleaseTests(unittest.TestCase):
         self.assertIn('Tessera TCG.esp', main)
         packs = main['SKSE/Plugins/SkyPatcher/container/Tessera TCG/Tessera TCG.esp.ini'].read_text()
         self.assertIn('filterByContainers=Skyrim.esm|78C0C:addToContainers=Tessera TCG.esp|880~1', packs)
+        self.assertIn('filterByContainers=Skyrim.esm|9CAF8:addToContainers=Tessera TCG.esp|880~1', packs)
         self.assertEqual({name for name in main if name.startswith('Music/')}, {'Music/TTCG/RPG Medieval Animated Music.xwm'})
         self.assertIn('Scripts/TTCG_CardExpansion.pex', main)
         self.assertIn('Scripts/Tessera_Collection.pex', main)

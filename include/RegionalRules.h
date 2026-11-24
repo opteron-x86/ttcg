@@ -40,10 +40,21 @@ inline unsigned driftedRules(unsigned current, unsigned additions, unsigned remo
     const bool add = additions && (!removals || regionalRandom(random) % 100 < addChance);
     const auto choices = add ? additions : removals;
     if (!choices) return current;
-    auto pick = regionalRandom(random) % std::popcount(choices);
+    const bool hidden = !(current & (Open | ThreeOpen));
+    auto weight = [&](unsigned bit) -> unsigned {
+        if (add) return hidden ? (bit == Open ? 5u : bit == ThreeOpen ? 4u : 1u) : 1u;
+        return (bit == Open || bit == ThreeOpen) ? 1u : 2u;
+    };
+    unsigned total = 0;
+    for (auto bit : ruleFlags)
+        if (choices & bit) total += weight(bit);
+    if (!total) return current;
+    auto pick = regionalRandom(random) % total;
     for (auto bit : ruleFlags)
         if (choices & bit) {
-            if (!pick--) return add ? withSpreadRule(current, bit) : withoutCultureRule(current, bit);
+            const auto w = weight(bit);
+            if (pick < w) return add ? withSpreadRule(current, bit) : withoutCultureRule(current, bit);
+            pick -= w;
         }
     return current;
 }

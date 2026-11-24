@@ -133,6 +133,15 @@ int main() {
     assert(localReputation(s, 1).rank == Legendary);
     CollectionSave loaded;
     assert(decodeCollection(encodeCollection(s), loaded) && localReputation(loaded, 1).rank == Legendary);
+    // If every required Master dies before the player defeats any, Legendary remains attainable via fallback.
+    CollectionSave noMasters;
+    earnReputation(noMasters, 1, Famous);
+    for (int i = 1; i < int(opponents.size()); ++i)
+        if (opponents[i].hold == 1 && opponents[i].level == 5 && opponents[i].requiredMaster)
+            noMasters.deadPlayers.insert(opponents[i].base);
+    assert(localReputation(noMasters, 1).mastersRequired == 0 && localReputation(noMasters, 1).rank == Famous);
+    noMasters.tournamentReputation[0].championships[1] = 1;
+    assert(localReputation(noMasters, 1).rank == Legendary);
     std::cout
         << "Reputation: six ranks, actual stakes, fractional diminishing returns, persistent awards, gates, tier cutoffs, ten-hold progression and deceased Master handling passed\n";
 }

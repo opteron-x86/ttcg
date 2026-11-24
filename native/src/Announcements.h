@@ -35,7 +35,9 @@ inline void drawStarter(ImDrawList* d, ImVec2 at, ImVec2 size, float scale, floa
                      tip + ImVec2(-5.5f, 0) * scale, gold);
 }
 inline void drawAnnouncement(ImDrawList* d, ImFont* font, ImVec2 at, ImVec2 size, float scale, const std::string& title,
-                             float progress, std::string_view tone = "rule", bool result = false) {
+                             float progress, std::string_view tone = "rule", bool result = false,
+                             ImU32 bandColour = IM_COL32(14, 14, 14, 255),
+                             ImU32 accentColour = IM_COL32(220, 195, 133, 255)) {
     if (title.empty() || progress < 0 || progress >= 1) return;
     const float opacity = smooth(progress / .18f) * (1 - smooth((progress - .80f) / .20f));
     const float zoom =
@@ -47,17 +49,18 @@ inline void drawAnnouncement(ImDrawList* d, ImFont* font, ImVec2 at, ImVec2 size
     const float height = lines.size() * pixels * 1.2f;
     const auto centre = at + size * .5f;
     d->PushClipRect(at, at + size, true);
-    // A soft band across the table, with transparent edges instead of a box.
+    // A soft band across the table, tinted to the active skin instead of a fixed theme.
     const float band = std::max(size.y * .14f, height * .5f + 40 * scale);
-    const auto clear = IM_COL32(7, 20, 13, 0), shoulder = fade(IM_COL32(7, 20, 13, 187), opacity),
-               dark = fade(IM_COL32(7, 20, 13, 221), opacity);
+    const ImU32 baseRGB = bandColour & 0xffffff;
+    const auto clear = baseRGB, shoulder = fade(baseRGB | (187u << 24), opacity),
+               dark = fade(baseRGB | (221u << 24), opacity);
     const float stops[]{-band, -band * 3 / 7, 0, band * 3 / 7, band};
     const ImU32 colours[]{clear, shoulder, dark, shoulder, clear};
     for (int i = 0; i < 4; ++i)
         d->AddRectFilledMultiColor(ImVec2(at.x, centre.y + stops[i]), ImVec2(at.x + size.x, centre.y + stops[i + 1]),
                                    colours[i], colours[i], colours[i + 1], colours[i + 1]);
     const float shift = (-.35f + .5f * (1 - std::pow(1 - progress, 3))) * width;
-    const auto rule = fade(IM_COL32(220, 195, 133, 220), opacity);
+    const auto rule = fade((accentColour & 0xffffff) | (220u << 24), opacity);
     gradientLine(d, ImVec2(centre.x - width / 2 + shift, centre.y - height / 2 - 22 * scale), width * .85f, rule,
                  scale);
     gradientLine(d, ImVec2(centre.x + width / 2 - width * .85f - shift, centre.y + height / 2 + 22 * scale),

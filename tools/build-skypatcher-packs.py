@@ -112,7 +112,10 @@ def chests(data_dir):
         base = bases.get(resolve(struct.unpack('<I', faction[b'VENC'])[0], faction['names']))
         if base not in containers:
             continue
-        if general_goods(faction, lists):
+        is_general = general_goods(faction, lists)
+        if is_general is None:
+            continue
+        if is_general:
             general.setdefault(base, faction[b'EDID'].rstrip(b'\0').decode())
         else:
             other.add(base)

@@ -83,6 +83,10 @@ Enabled=1
 [Audio]
 ; Match music only; rule and result sounds remain enabled.
 Enabled=1
+; Match music volume (0-100).
+Volume=100
+; Tactile card, pack, shop and interface sound effects (1 on, 0 off).
+SoundEffects=1
 
 [Interface]
 ; Also available in Settings; changes apply immediately and persist across characters.

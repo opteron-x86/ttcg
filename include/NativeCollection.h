@@ -218,7 +218,8 @@ inline const char* childPlace(std::uint32_t base, unsigned hold) {
 }
 inline ttcg::HoldTerms terms(RE::Actor* actor) {
     const auto i = profileIndex(actor);
-    const auto terms = i >= 0 ? ttcg::opponentTerms(saved, i) : ttcg::holdTerms(saved, actorHold(actor));
+    const auto terms =
+        i >= 0 ? ttcg::opponentTerms(saved, i, actorHold(actor)) : ttcg::holdTerms(saved, actorHold(actor));
     auto selected = development.terms(terms);
     if (i >= 0 && ttcg::isMaiq(ttcg::opponents[i])) selected.rules &= ~ttcg::Reverse;
     return selected;

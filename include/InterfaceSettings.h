@@ -8,7 +8,8 @@
 namespace ttcg {
 struct InterfaceSettings {
     // Marks the cards a play would capture before it is made.
-    bool capturePreview = true;
+    bool capturePreview = true, sfxEnabled = true;
+    unsigned musicVolume = 100;
     bool gamesEnabled = true, showCardNames = true, showCardGroups = false, vanillaVoicesOnly = true,
          rankStroke = false;
     unsigned residents = 1, rankLayout = 0, nameplateStyle = 0, nameCase = 0, cardFrame = 0;
@@ -41,6 +42,8 @@ struct InterfaceSettings {
               &InterfaceSettings::vanillaVoicesOnly, 1, 1},
         Field{"capture-preview", "capturePreview", "Gameplay", "CapturePreview", &InterfaceSettings::capturePreview, 1,
               1},
+        Field{"sfx-enabled", "sfxEnabled", "Audio", "SoundEffects", &InterfaceSettings::sfxEnabled, 1, 1},
+        Field{"music-volume", "musicVolume", "Audio", "Volume", &InterfaceSettings::musicVolume, 100, 100},
         Field{"card-names", "showCardNames", "Appearance", "ShowCardNames", &InterfaceSettings::showCardNames, 1, 1},
         Field{"card-groups", "showCardGroups", "Appearance", "ShowCardGroups", &InterfaceSettings::showCardGroups, 1,
               0},

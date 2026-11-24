@@ -387,6 +387,10 @@ void GameApp::settings(ImVec2 at, ImVec2 size) {
         textBlock("Disables Tessera games. The album is still available.", width, 18);
         toggle("Show captures before playing", "capture-preview", "capturePreview");
         textBlock("With a card chosen, the board marks the cards it would capture on each square.", width, 18);
+        heading("Audio");
+        toggle("Sound effects", "sfx-enabled", "sfxEnabled");
+        textBlock("Tactile card flips, pack reveals, shop coins and interface cues.", width, 18);
+        slider("Music volume", "music-volume", "musicVolume", 100, "%d%%");
         if (const auto packs = label(s, "merchantPacks"); !packs.empty()) {
             heading("Merchant packs");
             textBlock(packs, width, 18, palette().accent);

@@ -121,8 +121,12 @@ int main() {
            !bard.tournamentEligible);
     assert(opponentLedgerKey(bard.base, 0xFF000123) == opponentLedgerKey(bard.base, 0xFF000999));
     finishTravellerEncounter(s, talsgar, 10);
-    assert(encounterReady(s, talsgar, 11) && challengeReputationMet(s, talsgar) && !tournamentEntrant(s, talsgar));
-    assert(opponentCardAllowed(cards[0], talsgar) && opponentTerms(s, talsgar).rules == Open);
+    assert(!encounterReady(s, talsgar, 11) && encounterReady(s, talsgar, 10 + travellerReturnHours) &&
+           challengeReputationMet(s, talsgar) && !tournamentEntrant(s, talsgar));
+    s.holds[whiterunHold] = {Open | Plus, TradeDiff};
+    assert(opponentCardAllowed(cards[0], talsgar) && opponentTerms(s, talsgar).rules == Open &&
+           opponentTerms(s, talsgar, whiterunHold).rules == (Open | Plus) &&
+           opponentTerms(s, talsgar, whiterunHold).trade == TradeDiff);
     finishTravellerEncounter(s, maiq, 10);
     assert(!encounterReady(s, maiq, 11));
     assert(opponents[opponentIndex(0x13BA3)].wager == 250 && opponents[opponentIndex(0x1B072)].wager == 100);

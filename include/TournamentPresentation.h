@@ -8,7 +8,7 @@ inline bool tournamentRewardAllowsCommand(const CollectionSave& s, std::string_v
     // Keep presentation acknowledgements available so that win can settle and
     // open its reward screen; card acquisition and other play remain blocked.
     return !pendingTournamentFoils(s) || command == "tournament" || command == "close" || command == "opening" ||
-           command == "rule" || command == "result" || command == "settled" || command == "music";
+           command == "rule" || command == "result" || command == "settled" || command == "music" || command == "sfx";
 }
 inline std::string tournamentPrize(const Tournament& e) {
     if (e.reward == 0) {
@@ -84,5 +84,31 @@ inline std::string tournamentsJson(const CollectionSave& s, unsigned hour, unsig
     }
     return out + std::format("],\"activeEntry\":{},\"notification\":{}}}", tournamentEntryActive(s) ? "true" : "false",
                              tournamentNotice(s, currentHold, hour));
+}
+inline std::string trophyHoldersJson(const CollectionSave& s) {
+    std::string out = "[";
+    bool first = true;
+    for (const auto& [key, stock] : s.opponents) {
+        int idx = -1;
+        for (int i = 0; i < int(opponents.size()); ++i)
+            if (opponentLedgerKey(opponents[i].base, opponents[i].reference) == key) {
+                idx = i;
+                break;
+            }
+        if (idx < 0 || s.deadPlayers.contains(opponents[idx].base)) continue;
+        const auto& p = opponents[idx];
+        for (auto [id, n] : stock) {
+            if (n <= 0) continue;
+            const int ci = cardIndex(id);
+            if (ci < 0 || (!tournamentTrophy(cards[ci], 1) && !tournamentTrophy(cards[ci], 2))) continue;
+            if (!first) out += ',';
+            first = false;
+            out += std::format(
+                "{{\"card\":{},\"cardName\":{},\"tier\":{},\"holder\":{},\"base\":{},\"hold\":{},\"location\":{}}}",
+                displayIndex(id), quote(cards[ci].name), cards[ci].tier, quote(p.name), p.base,
+                quote(p.traveller ? "Travellers" : holdName(p.hold)), quote(p.location));
+        }
+    }
+    return out + ']';
 }
 }

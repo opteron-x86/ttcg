@@ -359,6 +359,8 @@ struct Match {
                 int n = neighbor(queue[i], side);
                 if (n < 0 || board[n].card < 0 || board[n].owner == owner) continue;
                 if (captures(board[queue[i]].card, queue[i], side, board[n].card, n)) {
+                    if (acePair(cards[board[queue[i]].card].sides[side], cards[board[n].card].sides[(side + 2) % 4]))
+                        result.fallenAce = true;
                     board[n].owner = owner;
                     result.flipped[n] = true;
                     queue.push_back(n);
@@ -453,12 +455,12 @@ struct Match {
             vanguard = m.square;
             vanguardOwner = owner;
         }
+        ++placed;
         if (recordStages) recordModifierStages(modifiers, result);
         const auto contact = touch(id, m.square, before);
         const auto special = resolveCaptures(id, m.square, owner, before, contact, result);
         publicOrigins |= 1u << origins[owner][m.hand];
         used[owner][m.hand] = true;
-        ++placed;
         std::vector<int> matched;
         for (int n = 0; n < 9; ++n) {
             if (special[n]) matched.push_back(n);
@@ -481,7 +483,12 @@ inline int evaluate(const Match& m) {
                 int n = Match::neighbor(p, side);
                 if (n < 0 || m.board[n].card >= 0) continue;
                 int rank = m.rank(m.board[p].card, p, side);
-                value += (m.board[p].owner == 1 ? 1 : -1) * (m.rules & Reverse ? reversedRank(rank) : rank);
+                int edge = m.rules & Reverse ? reversedRank(rank) : rank;
+                if (m.rules & FallenAce) {
+                    const int printed = cards[m.board[p].card].sides[side];
+                    if (printed == (m.rules & Reverse ? lowestRank : aceRank)) edge -= 3;
+                }
+                value += (m.board[p].owner == 1 ? 1 : -1) * edge;
             }
     return value;
 }

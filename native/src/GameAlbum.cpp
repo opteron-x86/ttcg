@@ -22,9 +22,15 @@ void GameApp::nativeFilters(ImVec2 at, float width, bool editing) {
     const float ownW = editing ? 0 : choiceWidth(ownership) + 10 * scale, tierW = choiceWidth(tiers),
                 sortW = choiceWidth(sorts), tools = 80 * scale + 10 * scale + 118 * scale,
                 searchW = width - ownW - tierW - sortW - 30 * scale - tools;
+    const bool hasQuery = query[0] != 0;
+    const float clearW = hasQuery ? 34 * scale : 0.f;
     ImGui::SetCursorScreenPos(at);
-    ImGui::SetNextItemWidth(searchW);
+    ImGui::SetNextItemWidth(searchW - clearW);
     ImGui::InputTextWithHint("##search", "Search cards", query, sizeof(query));
+    if (hasQuery && button("clear-search", "×", at + ImVec2(searchW - 30 * scale, 0), ImVec2(30, 38) * scale)) {
+        query[0] = 0;
+        filterDirty = true;
+    }
     float x = searchW + 10 * scale;
     if (!editing) {
         ImGui::SetCursorScreenPos(at + ImVec2(x, 0));
@@ -62,6 +68,10 @@ void GameApp::nativeFilters(ImVec2 at, float width, bool editing) {
         int set = int(std::find(keys.begin(), keys.end(), filter.set) - keys.begin());
         if (set >= int(keys.size())) set = 0;
         if (combo("##set", "Set", set, sets, 330 * scale)) filter.set = keys[set];
+        const std::vector<std::string> sideVals{"Any", "1+", "2+", "3+", "4+", "5+", "6+", "7+", "8+", "9+", "A"};
+        const char* sideLabels[]{"Min North", "Min East", "Min South", "Min West"};
+        const char* sideIDs[]{"##min-n", "##min-e", "##min-s", "##min-w"};
+        for (int s = 0; s < 4; ++s) combo(sideIDs[s], sideLabels[s], filter.minSides[s], sideVals, 330 * scale);
         if (action("Reset filters")) {
             filter = Filter{};
             query[0] = 0;
@@ -113,6 +123,12 @@ void GameApp::nativeFilters(ImVec2 at, float width, bool editing) {
                 if (c.setKey == filter.set) name = c.set;
             chips.push_back({name, 4});
         }
+        const char* edgeNames[]{"N", "E", "S", "W"};
+        for (int s = 0; s < 4; ++s)
+            if (filter.minSides[s] > 0)
+                chips.push_back({std::string(edgeNames[s]) + " " +
+                                     (filter.minSides[s] == 10 ? "A" : std::to_string(filter.minSides[s]) + "+"),
+                                 5 + s});
         float cx = at.x;
         for (const auto& chip : chips) {
             const auto shown = chip.name + "  ×";
@@ -133,6 +149,7 @@ void GameApp::nativeFilters(ImVec2 at, float width, bool editing) {
                 if (chip.kind == 2) filter.finish = 0;
                 if (chip.kind == 3) filter.affinity = -1;
                 if (chip.kind == 4) filter.set.clear();
+                if (chip.kind >= 5 && chip.kind <= 8) filter.minSides[chip.kind - 5] = 0;
             }
             cx += w + 8 * scale;
         }

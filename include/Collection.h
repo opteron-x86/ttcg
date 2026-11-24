@@ -16,6 +16,7 @@
 #include <string_view>
 #include <string>
 #include <vector>
+#include <format>
 #include <unordered_map>
 namespace ttcg {
 using CardID = std::uint32_t; // Virtual card identity, independent of catalog position.
@@ -81,6 +82,52 @@ inline int cardValue(CardID id) {
 inline int prizeValue(CardID id) {
     const int i = cardIndex(id);
     return i < 0 ? -1 : cardValue(id) * 100 + std::accumulate(cards[i].sides.begin(), cards[i].sides.end(), 0);
+}
+// Weighted rank costs from data/rank-policy.json (1..A).
+inline constexpr std::array<int, 11> sideRankCosts{0, 1, 2, 3, 4, 5, 6, 9, 13, 18, 24};
+inline int cardPower(const Card& c) {
+    int total = 0;
+    for (int side : c.sides) total += sideRankCosts[std::size_t(std::clamp(side, 0, 10))];
+    return total;
+}
+inline int cardPower(CardID id) {
+    const int i = cardIndex(id);
+    return i < 0 ? 0 : cardPower(cards[i]);
+}
+inline int deckPower(const Hand& hand) {
+    int total = 0;
+    for (auto id : hand)
+        if (id) total += cardPower(id);
+    return total;
+}
+inline int deckLegendaries(const Hand& hand) {
+    int total = 0;
+    for (auto id : hand)
+        if (const int i = cardIndex(id); i >= 0 && std::string_view(cards[i].rarity) == "Legendary") ++total;
+    return total;
+}
+struct TournamentDeckCap {
+    int power;
+    int legendaries;
+};
+// Tournament deck budgets: weighted rank-cost total and Legendary count per circuit.
+inline constexpr std::array<TournamentDeckCap, 3> tournamentDeckCaps{{{105, 1}, {165, 1}, {225, 2}}};
+inline constexpr TournamentDeckCap tournamentDeckCap(unsigned circuit) {
+    return tournamentDeckCaps[std::min(circuit, 2u)];
+}
+inline bool validTournamentDeck(const Hand& hand, unsigned circuit) {
+    const auto cap = tournamentDeckCap(circuit);
+    return deckPower(hand) <= cap.power && deckLegendaries(hand) <= cap.legendaries;
+}
+inline std::string tournamentDeckViolation(const Hand& hand, unsigned circuit) {
+    const auto cap = tournamentDeckCap(circuit);
+    const int power = deckPower(hand), legs = deckLegendaries(hand);
+    const char* name = circuit == 2 ? "Masters" : circuit == 1 ? "Invitational" : "Regular";
+    if (legs > cap.legendaries)
+        return std::format("{} allows at most {} Legendary card{}.", name, cap.legendaries,
+                           cap.legendaries == 1 ? "" : "s");
+    if (power > cap.power) return std::format("Deck power {} exceeds the {} cap ({}).", power, name, cap.power);
+    return {};
 }
 inline int count(const Stock& stock, CardID id) {
     auto i = stock.find(id);

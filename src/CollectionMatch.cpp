@@ -245,8 +245,12 @@ bool prepare(RE::Actor* actor, bool resetTerms) {
     // A tournament game's seed already decides it; elsewhere it follows the same
     // count of games that fixes the opponent's hand, so reopening the lobby can't change it.
     firstMove = event ? ttcg::Match::firstMover(seed) : int(ttcg::invitationHash(handSeed ^ 0x46495253u) & 1u);
-    rivalDeck =
-        practice ? ttcg::childHand(rival, base, seed, sessionRules) : ttcg::opponentHand(rival, i, seed, sessionRules);
+    if (!practice && (sessionRules & ttcg::Reverse) && i >= 0) {
+        ttcg::seedReverseReserve(saved, i, ledgerKey(actor));
+        rival = inventory(actor);
+    }
+    rivalDeck = practice ? ttcg::childHand(rival, base, seed, sessionRules)
+                         : ttcg::opponentHand(rival, i, seed, sessionRules, event ? int(event->circuit) : -1);
     if (!ttcg::validHand(rivalDeck, rival)) {
         notice = "They don't have enough cards for a game.";
         return false;

@@ -51,7 +51,7 @@ ImVec2 App::valueAnchor(int side, ImVec2 size) const {
                         ImVec2(size.x * .5f, size.y - foot), ImVec2(inset, size.y * .46f)};
     return edge[side];
 }
-void App::framedCard(const CardView& c, Texture texture, ImVec2 at, ImVec2 size, bool chosen, int owner) {
+void App::framedCard(const CardView& c, Texture texture, ImVec2 at, ImVec2 size, bool chosen, int owner, int modifier) {
     auto* d = ImGui::GetWindowDrawList();
     const bool printed = face.printed();
     const float unit = size.x / 180.f, bezel = (printed ? 3.4f : 4.2f) * unit;
@@ -187,9 +187,10 @@ void App::framedCard(const CardView& c, Texture texture, ImVec2 at, ImVec2 size,
     const bool geometric = valueFont == jost;
     if (geometric) valueFont = jostBold;
     const float digit = (printed ? (geometric ? 34.f : 30.f) : (geometric ? 31.f : 26.f)) * unit;
-    const ImU32 ink = rgb(0xf8f3e6);
+    const ImU32 ink = modifier > 0 ? rgb(0x9ee08c) : modifier < 0 ? rgb(0xf09284) : rgb(0xf8f3e6);
     const auto value = [&](int side) {
-        const std::string text = c.sides[side] == 10 ? "A" : std::to_string(c.sides[side]);
+        const int eff = std::clamp(c.sides[side] + modifier, 1, 10);
+        const std::string text = eff == 10 ? "A" : std::to_string(eff);
         const auto extent = valueFont->CalcTextSizeA(digit, 1e5f, 0, text.c_str());
         // Jost's tall line box leaves its numerals above the middle of it.
         const ImVec2 centre = at + valueAnchor(side, size),
@@ -233,8 +234,10 @@ void App::framedCard(const CardView& c, Texture texture, ImVec2 at, ImVec2 size,
     }
     for (int side = 0; side < 4; ++side) value(side);
     // Tier gem, bottom left: four facets under the frame's light.
-    const ImVec2 gem(inner.x + 17 * unit, footerTop + footer * .5f + unit);
-    const float g = 10.5f * unit;
+    auto* tierFont = font();
+    const float tierSize = std::max(8.5f, (c.tier == 8 ? 8.f : 10.f) * unit);
+    const float g = std::max(10.5f * unit, tierSize * .78f);
+    const ImVec2 gem(inner.x + std::max(17 * unit, g + 3 * unit), footerTop + footer * .5f + unit);
     const ImU32 pigment = rgb(rare.gem);
     const auto diamond = [&](float r, ImU32 colour, float line = 0) {
         const ImVec2 points[]{gem + ImVec2(0, -r), gem + ImVec2(r, 0), gem + ImVec2(0, r), gem + ImVec2(-r, 0)};
@@ -253,8 +256,6 @@ void App::framedCard(const CardView& c, Texture texture, ImVec2 at, ImVec2 size,
     d->AddTriangleFilled(gem, east, south, mix(pigment, rgb(0x000000), .84f));
     diamond(g * .62f, mix(pigment, rgb(0x000000), .84f));
     diamond(g * .62f, alpha(mix(pigment, rgb(0xffffff), .1f), .8f), std::max(1.f, .8f * unit));
-    auto* tierFont = font();
-    const float tierSize = (c.tier == 8 ? 8.f : 10.f) * unit;
     const auto tier = tierFont->CalcTextSizeA(tierSize, 1e5f, 0, tierNumeral(c.tier));
     d->AddText(tierFont, tierSize, gem - tier * .5f, rgb(0xf6f1e2), tierNumeral(c.tier));
     // Affinities, bottom right.

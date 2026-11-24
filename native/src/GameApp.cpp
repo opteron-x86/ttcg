@@ -355,6 +355,7 @@ float GameApp::factRows(const CardView& c, ImVec2 at, float width, bool draw, bo
             affinity += (affinity.empty() ? "" : ", ") + std::string(ttcg::attributeNames[a]);
     rows.push_back({"Affinity", affinity.empty() ? "Neutral" : affinity,
                     affinity.empty() ? palette().muted : palette().ink, c.affinityMask});
+    rows.push_back({"Power", std::to_string(cardPower(c)), palette().ink});
     if (!c.set.empty() && !compact) rows.push_back({"Set", c.set, palette().ink});
     if (collection.connected) {
         const int other = c.owned[selectedFoil ? 0 : 1];
@@ -422,17 +423,52 @@ void GameApp::displayCard(int display, ImVec2 at, ImVec2 size, bool chosen, int 
     }
     if (display < 0 || display >= int(collection.cards.size() * 2)) return;
     card(display % int(collection.cards.size()), at, size, chosen, display >= int(collection.cards.size()), owner, slot,
-         large, context);
+         large, context, modifier);
     if (modifier) {
+        // Compact framed +/- pill badge in the upper-left clear of medallions, keeping printed delta obvious for Same/Plus.
         const auto t = (modifier > 0 ? "+" : "−") + std::to_string(std::abs(modifier));
-        const float pixels = size.x * .15f;
-        const auto p = at + ImVec2(size.x * .5f, size.y * .49f);
+        const float pixels = std::max(12.f, size.x * .115f);
         const auto extent = bold->CalcTextSizeA(pixels, 1e5f, 0, t.c_str());
+        const ImVec2 pad(6 * size.x / 180.f, 3 * size.x / 180.f);
+        const ImVec2 box(extent.x + pad.x * 2, extent.y + pad.y * 2);
+        const auto p = at + ImVec2(10 * size.x / 180.f, 10 * size.x / 180.f);
+        const ImU32 tone = modifier > 0 ? IM_COL32(158, 224, 140, 255) : IM_COL32(240, 146, 132, 255);
         auto* d = ImGui::GetWindowDrawList();
-        d->AddText(bold, pixels, p - extent * .5f + ImVec2(1, 2), IM_COL32(0, 0, 0, 255), t.c_str());
-        d->AddText(bold, pixels, p - extent * .5f,
-                   modifier > 0 ? IM_COL32(180, 224, 158, 255) : IM_COL32(244, 163, 144, 255), t.c_str());
+        d->AddRectFilled(p, p + box, IM_COL32(10, 12, 12, 220), box.y * .45f);
+        d->AddRect(p, p + box, fade(tone, .85f), box.y * .45f, 0, std::max(1.f, size.x / 140.f));
+        d->AddText(bold, pixels, p + pad, tone, t.c_str());
     }
+}
+void GameApp::cardHoverTooltip(int display, int modifier) {
+    if (display < 0 || display >= int(collection.cards.size() * 2)) return;
+    if (ImGui::GetDragDropPayload() != nullptr) return;
+    const auto& c = collection.cards[display % int(collection.cards.size())];
+    const bool foil = display >= int(collection.cards.size());
+    const auto fmtSide = [&](int side) {
+        const int base = c.sides[side];
+        const int eff = std::clamp(base + modifier, 1, 10);
+        const auto labelOf = [](int v) { return v == 10 ? std::string("A") : std::to_string(v); };
+        return modifier ? labelOf(eff) + "(" + labelOf(base) + ")" : labelOf(base);
+    };
+    ImGui::BeginTooltip();
+    std::string heading = c.name + (foil ? " · Foil" : "");
+    textBlock(heading, 290 * scale, 18, rarityInk(c.rarity));
+    std::string sub =
+        std::string(c.rarity) + " · Tier " + tierNumeral(c.tier) + " · Power " + std::to_string(cardPower(c));
+    textBlock(sub, 290 * scale, 15, palette().muted);
+    std::string traits;
+    for (unsigned g = 0; g < ttcg::creatureGroups.size(); ++g)
+        if (c.groups & (1ull << g)) traits += (traits.empty() ? "" : ", ") + std::string(ttcg::creatureGroups[g]);
+    std::string affinity;
+    for (int a = 0; a < 5; ++a)
+        if (c.affinityMask & (1u << a))
+            affinity += (affinity.empty() ? "" : ", ") + std::string(ttcg::attributeNames[a]);
+    if (!affinity.empty()) traits += (traits.empty() ? "" : " · ") + affinity;
+    if (!traits.empty()) textBlock(traits, 290 * scale, 15, palette().ink);
+    std::string ranks = "N " + fmtSide(0) + " · E " + fmtSide(1) + " · S " + fmtSide(2) + " · W " + fmtSide(3);
+    if (modifier) ranks += std::string("  (") + (modifier > 0 ? "+" : "−") + std::to_string(std::abs(modifier)) + ")";
+    textBlock(ranks, 290 * scale, 15, modifier > 0 ? gainInk() : modifier < 0 ? lossInk() : palette().ink);
+    ImGui::EndTooltip();
 }
 float GameApp::ruleChips(ImVec2 at, float width, unsigned flags, int trade, bool casual, bool interactive,
                          const Json* changes, bool centred, bool explained) {
@@ -520,18 +556,25 @@ float GameApp::ruleChips(ImVec2 at, float width, unsigned flags, int trade, bool
             if (x + w > at.x + width + .5f && x > at.x) {
                 ++row;
                 x = at.x + (centred ? (width - rows[row]) * .5f : 0);
-                y += 32 * scale;
+                y += 34 * scale;
             }
-            if (centred && x > at.x + (width - rows[row]) * .5f + .5f)
-                ImGui::GetWindowDrawList()->AddCircleFilled(ImVec2(x - 2 * scale, y + 15 * scale), .75f * scale,
-                                                            palette().muted);
             ImGui::PushID(index++);
             ImGui::SetCursorScreenPos(ImVec2(x, y));
-            hit = ImGui::InvisibleButton("rule", ImVec2(w, 30 * scale), ImGuiButtonFlags_EnableNav);
-            const auto ink = chip.change && chip.active ? palette().accent : fade(palette().ink, .86f);
-            text(ImVec2(x + 8 * scale, y + 5 * scale), shown, 18, ink);
+            hit = ImGui::InvisibleButton("rule", ImVec2(w - 4 * scale, 28 * scale), ImGuiButtonFlags_EnableNav);
+            const bool lit = ImGui::IsItemHovered() || (ImGui::IsItemFocused() && ImGui::GetIO().NavVisible);
+            const bool isTrade = chip.trade >= 0 || name == "Casual";
+            auto* d = ImGui::GetWindowDrawList();
+            const ImVec2 pillEnd(x + w - 4 * scale, y + 28 * scale);
+            d->AddRectFilled(ImVec2(x, y), pillEnd,
+                             fade(isTrade ? palette().accent : palette().selection, lit ? .34f : .16f), 14 * scale);
+            d->AddRect(ImVec2(x, y), pillEnd, fade(isTrade ? palette().accent : palette().line, lit ? .9f : .5f),
+                       14 * scale, 0, std::max(1.f, scale));
+            const auto ink = chip.change && chip.active ? palette().accent
+                             : isTrade                  ? palette().accent
+                                                        : fade(palette().ink, .92f);
+            text(ImVec2(x + 8 * scale, y + 4 * scale), shown, 18, ink);
             if (!chip.active)
-                line(ImVec2(x + 26 * scale, y + 15 * scale), ImVec2(x + w - 10 * scale, y + 15 * scale), ink);
+                line(ImVec2(x + 26 * scale, y + 14 * scale), ImVec2(x + w - 12 * scale, y + 14 * scale), ink);
         }
         if (chip.change)
             help += (chip.active ? "\n\nProtected from removal until " : "\n\nCannot return until ") +

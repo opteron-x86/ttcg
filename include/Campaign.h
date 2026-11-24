@@ -47,11 +47,11 @@ inline HoldTerms holdTerms(const CollectionSave& s, std::uint32_t id = whiterunH
     if (auto it = s.holds.find(id); it != s.holds.end()) return it->second;
     return plainTerms;
 }
-inline HoldTerms opponentTerms(const CollectionSave& s, int i) {
+inline HoldTerms opponentTerms(const CollectionSave& s, int i, unsigned currentHold = 0) {
     if (i < 0 || i >= int(opponents.size())) return {};
     const auto& p = opponents[i];
     if (p.personalRules) return {p.rules, p.personalTrade};
-    if (!isMaiq(p)) return holdTerms(s, p.hold);
+    if (!isMaiq(p)) return holdTerms(s, p.hold ? p.hold : currentHold);
     // A saved game count keeps an encounter's terms stable through lobby visits,
     // album edits and reloads. Finishing or forfeiting advances the next draw.
     const auto& r = progress(s, i).competitive;
@@ -62,12 +62,12 @@ inline HoldTerms opponentTerms(const CollectionSave& s, int i) {
 inline constexpr unsigned travellerReturnHours = 7 * 24;
 inline bool encounterReady(const CollectionSave& s, int i, unsigned hour) {
     if (i < 0 || i >= int(opponents.size())) return false;
-    if (!isMaiq(opponents[i])) return true;
+    if (!opponents[i].traveller) return true;
     const auto it = s.encounterAfter.find(opponents[i].base);
     return it == s.encounterAfter.end() || hour >= it->second;
 }
 inline void finishTravellerEncounter(CollectionSave& s, int i, unsigned hour) {
-    if (i >= 0 && i < int(opponents.size()) && isMaiq(opponents[i]))
+    if (i >= 0 && i < int(opponents.size()) && opponents[i].traveller)
         s.encounterAfter[opponents[i].base] = hour + travellerReturnHours;
 }
 inline const char* holdName(std::uint32_t id) {
@@ -285,6 +285,33 @@ inline const char* cardsPreventingPlay(const Stock& player, const Stock& rival, 
     if (playableCount(player) < 5) return "You don't have enough cards for a game.";
     return "";
 }
+inline Stock reverseReserveStock(std::uint32_t base) {
+    std::vector<CardID> low;
+    for (const auto& c : cards)
+        if (officialCard(c) && c.available && !c.pending && !c.unique && c.tier <= 2 &&
+            std::string_view(c.rarity) == "Common")
+            low.push_back(c.form);
+    std::mt19937 rng(base ^ 0x52455652u);
+    std::shuffle(low.begin(), low.end(), rng);
+    Stock stock;
+    for (std::size_t n = 0; n < std::min<std::size_t>(6, low.size()); ++n) stock[low[n]] = 1;
+    return stock;
+}
+inline void seedReverseReserve(CollectionSave& s, int i, std::uint32_t key) {
+    if (i < 0 || i >= int(opponents.size()) || opponents[i].level < 4 || isMaiq(opponents[i])) return;
+    if (!s.opponents.contains(key)) s.opponents[key] = unclaimedPersonalPool(s, i);
+    auto& stock = s.opponents[key];
+    int lowCopies = 0;
+    for (auto [id, n] : stock)
+        if (n > 0 && cardIndex(id) >= 0 && cards[cardIndex(id)].tier <= 2) lowCopies += std::min(n, deckLimit(id));
+    if (lowCopies >= 5) return;
+    for (auto [id, n] : reverseReserveStock(opponents[i].base)) {
+        if (count(stock, id) == 0) {
+            stock[id] = n;
+            if (++lowCopies >= 6) break;
+        }
+    }
+}
 inline int handRuleScore(const Hand& hand, unsigned rules) {
     // Estimate the board this hand can create without peeking at the player's deck.
     // Placement search still uses the full live rules when choosing each move.
@@ -292,45 +319,87 @@ inline int handRuleScore(const Hand& hand, unsigned rules) {
     sample.board = {};
     for (int h = 0; h < 5; ++h) sample.board[h] = {cardIndex(hand[h]), 1, h};
     int score = 0;
-    for (auto id : hand) {
+    for (int h = 0; h < 5; ++h) {
+        const auto id = hand[h];
         const int i = cardIndex(id);
         const auto& card = cards[i];
         for (int value : card.sides)
             score += 4 * (rules & Reverse ? reversedRank(value) - sample.affinityModifier(i)
                                           : value + sample.affinityModifier(i));
-        for (auto other : hand)
-            if (other != id) {
-                const auto groups = cardGroups[i] & cardGroups[cardIndex(other)];
-                if (groups && (rules & (Legion | Decimation | Dominion)))
-                    score += (((rules & Decimation) && !(rules & Reverse)) || ((rules & Legion) && (rules & Reverse)))
-                                 ? -1
-                                 : 1;
-                if (rules & (Same | Plus))
-                    for (int a : card.sides)
-                        for (int b : cards[cardIndex(other)].sides)
-                            if (a == b) ++score;
+        if ((rules & Affinity) && card.affinityMask) score += 2;
+        for (int o = h + 1; o < 5; ++o) {
+            const int j = cardIndex(hand[o]);
+            const auto& other = cards[j];
+            const auto groups = cardGroups[i] & cardGroups[j];
+            if (groups && (rules & (Legion | Decimation | Dominion)))
+                score +=
+                    (((rules & Decimation) && !(rules & Reverse)) || ((rules & Legion) && (rules & Reverse))) ? -4 : 4;
+            if (rules & Same)
+                for (int s = 0; s < 4; ++s)
+                    if (card.sides[s] == other.sides[(s + 2) % 4]) score += 2;
+            if (rules & Plus) {
+                std::array<int, 21> sums{};
+                for (int s = 0; s < 4; ++s) ++sums[std::size_t(card.sides[s] + other.sides[(s + 2) % 4])];
+                for (int freq : sums)
+                    if (freq >= 2) score += freq;
             }
+        }
     }
     return score;
 }
-inline Hand opponentHand(const Stock& stock, int i, std::uint32_t seed, unsigned rules = 0) {
-    const auto permitted = playableOpponentStock(stock, i);
-    if (i >= 0 && i < int(opponents.size()) && isMaiq(opponents[i])) return selectHand(permitted, seed);
-    if (rules & (Ascension | Descension | Dominion)) {
-        if (playableCount(permitted) < 5) return {};
-        auto best = opponentHand(permitted, i, seed, rules & ~(Ascension | Descension | Dominion));
-        int score = handRuleScore(best, rules);
-        std::mt19937 rng(seed ^ 0xAFF171u);
-        for (unsigned n = 0; n < 64; ++n) {
-            const auto next = selectHand(permitted, rng());
-            const int value = handRuleScore(next, rules);
-            if (value > score) {
-                best = next;
-                score = value;
-            }
+inline Hand orderHandForPlay(Hand hand, unsigned rules) {
+    if (!(rules & Order)) return hand;
+    std::stable_sort(hand.begin(), hand.end(), [&](CardID a, CardID b) {
+        return rules & Reverse ? cardPower(a) < cardPower(b) : cardPower(a) > cardPower(b);
+    });
+    return hand;
+}
+inline Hand selectTournamentHand(const Stock& permitted, std::uint32_t seed, unsigned circuit, unsigned rules) {
+    const auto cap = tournamentDeckCap(circuit);
+    std::vector<CardID> pool;
+    for (auto [id, n] : permitted)
+        for (int copy = 0; copy < std::min(n, deckLimit(id)); ++copy) pool.push_back(id);
+    if (pool.size() < 5) return {};
+    std::mt19937 rng(seed ^ 0x70570E1u);
+    std::shuffle(pool.begin(), pool.end(), rng);
+    std::stable_sort(pool.begin(), pool.end(), [&](CardID a, CardID b) {
+        const bool la = std::string_view(cards[cardIndex(a)].rarity) == "Legendary";
+        const bool lb = std::string_view(cards[cardIndex(b)].rarity) == "Legendary";
+        if (la != lb) return !la;
+        return cardPower(a) < cardPower(b);
+    });
+    Hand hand{};
+    Stock used;
+    unsigned at = 0;
+    int legs = 0;
+    for (auto id : pool) {
+        const bool leg = std::string_view(cards[cardIndex(id)].rarity) == "Legendary";
+        if (leg && legs >= cap.legendaries) continue;
+        if (count(used, baseCardID(id)) < deckLimit(id)) {
+            hand[at++] = id;
+            ++used[baseCardID(id)];
+            legs += leg;
+            if (at == 5) return orderHandForPlay(hand, rules);
         }
-        return best;
     }
+    return {};
+}
+inline Hand opponentHand(const Stock& stock, int i, std::uint32_t seed, unsigned rules = 0,
+                         int tournamentCircuit = -1) {
+    auto permitted = playableOpponentStock(stock, i);
+    // Keep Experts/Masters' Reverse reserve from diluting their ordinary hands.
+    if (!(rules & Reverse) && i >= 0 && i < int(opponents.size()) && opponents[i].level >= 4 && !isMaiq(opponents[i])) {
+        Stock higher;
+        for (auto [id, n] : permitted)
+            if (n > 0 && cards[cardIndex(id)].tier >= 3) higher[id] = n;
+        if (playableCount(higher) >= 5) permitted = std::move(higher);
+    }
+    if (playableCount(permitted) < 5) return {};
+    const auto legalForCircuit = [&](const Hand& h) {
+        return tournamentCircuit < 0 || validTournamentDeck(h, unsigned(tournamentCircuit));
+    };
+    if (i >= 0 && i < int(opponents.size()) && isMaiq(opponents[i]) && tournamentCircuit < 0)
+        return orderHandForPlay(selectHand(permitted, seed), rules);
     if (rules & Reverse) {
         // Reverse uses the entire owned collection, including low cards outside a theme.
         std::vector<CardID> pool;
@@ -348,16 +417,52 @@ inline Hand opponentHand(const Stock& stock, int i, std::uint32_t seed, unsigned
         Hand hand{};
         Stock used;
         unsigned at = 0;
-        for (auto id : pool)
+        int legs = 0;
+        const int maxLegs = tournamentCircuit >= 0 ? tournamentDeckCap(unsigned(tournamentCircuit)).legendaries : 5;
+        for (auto id : pool) {
+            const bool leg = std::string_view(cards[cardIndex(id)].rarity) == "Legendary";
+            if (leg && legs >= maxLegs) continue;
             if (count(used, baseCardID(id)) < deckLimit(id)) {
                 hand[at++] = id;
                 ++used[baseCardID(id)];
-                if (at == 5) return hand;
+                legs += leg;
+                if (at == 5) {
+                    if (legalForCircuit(hand)) return orderHandForPlay(hand, rules);
+                    break;
+                }
             }
-        return {};
+        }
+        return tournamentCircuit >= 0 ? selectTournamentHand(permitted, seed, unsigned(tournamentCircuit), rules)
+                                      : Hand{};
+    }
+    const bool ruleOptimize =
+        (rules & (Ascension | Descension | Dominion | Legion | Decimation | Same | Plus | Affinity)) != 0 ||
+        tournamentCircuit >= 0;
+    if (ruleOptimize) {
+        Hand best{};
+        int bestScore = std::numeric_limits<int>::min();
+        const auto first = selectHand(permitted, seed);
+        if (validHand(first, permitted) && legalForCircuit(first)) {
+            best = first;
+            bestScore = handRuleScore(first, rules);
+        }
+        std::mt19937 rng(seed ^ 0xAFF171u);
+        const unsigned tries = tournamentCircuit >= 0 ? 80u : 48u;
+        for (unsigned n = 0; n < tries; ++n) {
+            const auto next = selectHand(permitted, rng());
+            if (!validHand(next, permitted) || !legalForCircuit(next)) continue;
+            const int value = handRuleScore(next, rules);
+            if (value > bestScore) {
+                best = next;
+                bestScore = value;
+            }
+        }
+        if (bestScore > std::numeric_limits<int>::min()) return orderHandForPlay(best, rules);
+        return tournamentCircuit >= 0 ? selectTournamentHand(permitted, seed, unsigned(tournamentCircuit), rules)
+                                      : orderHandForPlay(first, rules);
     }
     // Original cards and later winnings share the same draw pool immediately.
-    return selectHand(permitted, seed);
+    return orderHandForPlay(selectHand(permitted, seed), rules);
 }
 inline Hand childHand(const Stock& stock, std::uint32_t base, std::uint32_t seed, unsigned rules) {
     if (rules & Reverse) return opponentHand(stock, -1, seed, rules);

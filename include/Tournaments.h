@@ -303,8 +303,21 @@ inline unsigned tournamentNPCWinner(const CollectionSave& s, const Tournament& e
     if (!tournamentEntrant(s, ai)) return b;
     if (!tournamentEntrant(s, bi)) return a;
     auto seed = tournamentHash(e.seed ^ node ^ (game * seedSpread));
-    auto ah = opponentHand(tournamentStock(s, a), ai, seed, e.rules),
-         bh = opponentHand(tournamentStock(s, b), bi, seed ^ 0xABC123, e.rules);
+    auto stockFor = [&](unsigned base, int idx) {
+        auto st = tournamentStock(s, base);
+        if ((e.rules & Reverse) && idx >= 0 && opponents[idx].level >= 4 && !isMaiq(opponents[idx])) {
+            int lowCopies = 0;
+            for (auto [id, n] : st)
+                if (n > 0 && cardIndex(id) >= 0 && cards[cardIndex(id)].tier <= 2)
+                    lowCopies += std::min(n, deckLimit(id));
+            if (lowCopies < 5)
+                for (auto [id, n] : reverseReserveStock(opponents[idx].base))
+                    if (count(st, id) == 0) st[id] = n;
+        }
+        return st;
+    };
+    auto ah = opponentHand(stockFor(a, ai), ai, seed, e.rules, int(e.circuit)),
+         bh = opponentHand(stockFor(b, bi), bi, seed ^ 0xABC123, e.rules, int(e.circuit));
     // Resolve actual games with the same rule engine; bounded searches avoid blocking the game thread.
     for (unsigned replay = 0; replay < 3; ++replay) {
         Match m(indices(ah), indices(bh), seed + replay, e.rules);
@@ -365,6 +378,12 @@ inline void awardTournament(CollectionSave& s, Tournament& e) {
         s.tournaments.npcGold[winner] = std::min(1000000u, s.tournaments.npcGold[winner] + e.purse);
     }
     if (e.joined && winner != tournamentPlayer) {
+        // Runner-up consolation: reaching the final refunds entry and awards a pack.
+        if (e.bracket[12] == tournamentPlayer) {
+            if (e.fee && s.goldCredit <= 1000000 - int(e.fee)) s.goldCredit += int(e.fee);
+            auto& packs = e.circuit ? s.tournaments.packCredit : s.tournaments.standardPackCredit;
+            if (packs < 1000000) ++packs;
+        }
         const int i = opponentIndex(winner);
         if (i >= 0) progress(s, i).known = true;
     }
@@ -494,15 +513,25 @@ inline bool tournamentTrophy(const Card& c, unsigned circuit) {
     if (const auto* expansion = expansionCard(c)) return expansion->tournamentPrizes & (1u << (circuit - 1));
     return officialCard(c) && !c.available && (circuit == 1 ? c.tier == 8 : c.tier == 9 || c.tier == 10);
 }
-inline void selectTournamentReward(CollectionSave& s, Tournament& e, std::mt19937& rng) {
+inline void selectTournamentReward(CollectionSave& s, Tournament& e, std::mt19937& rng, bool favorTrophy = false) {
     auto& ts = s.tournaments;
     const auto circuit = e.circuit;
-    const auto category = rng() % 4;
     e.trophy = 0;
-    e.reward = category == 0   ? (circuit ? Trophy : EpicCards)
-               : category == 1 ? TournamentPacks
-               : category == 2 ? (circuit ? EpicCards : StandardPacks)
-                               : FoilUpgrades;
+    if (circuit && favorTrophy) {
+        const auto roll = rng() % 4;
+        if (roll < 3)
+            e.reward = Trophy;
+        else {
+            const auto alt = rng() % 3;
+            e.reward = alt == 0 ? TournamentPacks : alt == 1 ? EpicCards : FoilUpgrades;
+        }
+    } else {
+        const auto category = rng() % 4;
+        e.reward = category == 0   ? (circuit ? Trophy : EpicCards)
+                   : category == 1 ? TournamentPacks
+                   : category == 2 ? (circuit ? EpicCards : StandardPacks)
+                                   : FoilUpgrades;
+    }
     e.quantity = e.reward == TournamentPacks ? circuit + 1
                  : e.reward == StandardPacks ? 3
                  : e.reward == EpicCards     ? circuit + 1
@@ -569,7 +598,7 @@ inline void refreshTournamentRewards(CollectionSave& s) {
                          [&](const auto& other) { return baseCardID(other.trophy) == old; }))
             s.tournaments.trophies.erase(old);
         std::mt19937 rng(tournamentHash(e.seed ^ 0x5052495A));
-        selectTournamentReward(s, e, rng);
+        selectTournamentReward(s, e, rng, e.invitation != 0);
     }
 }
 inline unsigned newTournament(CollectionSave& s, unsigned hold, unsigned hour, bool development = false,
@@ -616,7 +645,7 @@ inline unsigned newTournament(CollectionSave& s, unsigned hold, unsigned hour, b
         if (tournamentField(s, guest, circuit) && !tournamentReserved(s, opponents[guest].base))
             e.bracket[1 + (guestRoll / 100) % 7] = opponents[guest].base;
     }
-    selectTournamentReward(s, e, rng);
+    selectTournamentReward(s, e, rng, e.invitation != 0);
     if (ts.events.size() >= 40) {
         auto it = std::find_if(ts.events.begin(), ts.events.end(),
                                [](const auto& old) { return old.awarded && !old.joined; });

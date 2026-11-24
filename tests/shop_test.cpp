@@ -156,6 +156,24 @@ int main() {
             const auto gold = bank.gold;
             assert(recoverShop(loaded, loaded.merchants.at(123), bank) && bank.gold == gold);
         }
+    // Specialist dealers gate higher tiers behind player reputation (Recognized -> V, Respected -> VII).
+    assert(specialistMaxTier(0) == 3 && specialistMaxTier(1) == 3 && specialistMaxTier(2) == 5 &&
+           specialistMaxTier(3) == 7);
+    {
+        MerchantStock gated;
+        assert(refreshShop(gated, 777, 0, 3, true, specialistMaxTier(0)));
+        for (auto [cid, n] : gated.stock)
+            if (n > 0) assert(cards[cardIndex(cid)].tier <= 3);
+        MerchantStock mid;
+        assert(refreshShop(mid, 777, 0, 3, true, specialistMaxTier(2)));
+        bool sawMid = false;
+        for (auto [cid, n] : mid.stock)
+            if (n > 0) {
+                assert(cards[cardIndex(cid)].tier <= 5);
+                if (cards[cardIndex(cid)].tier >= 4) sawMid = true;
+            }
+        assert(sawMid);
+    }
     // Format 27 has no identity dictionary or merchant trailer. Current malformed trailers fail
     // without partially replacing the collection.
     CollectionSave old;

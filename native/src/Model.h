@@ -19,12 +19,15 @@ struct Filter {
     std::string text, set;
     int affinity = -1;
     int group = -1, tier = 0, rarity = 0, ownership = 0, sort = 0, finish = 0;
+    std::array<int, 4> minSides{};
     bool operator==(const Filter&) const = default;
     bool matches(const CardView& c, bool foil = false, bool live = false) const {
         const char* rarities[]{"All rarities", "Common", "Rare", "Epic", "Legendary"};
         if (group >= 0 && !(c.groups & (1ull << group))) return false;
         if (tier && c.tier != tier) return false;
         if (rarity && std::string_view(c.rarity) != rarities[rarity]) return false;
+        for (int s = 0; s < 4; ++s)
+            if (minSides[s] > 0 && c.sides[s] < minSides[s]) return false;
         if (live) {
             if (ownership == 0 && c.owned[foil ? 1 : 0] <= 0) return false;
             if (ownership == 1 && !c.known[foil ? 1 : 0] && c.owned[foil ? 1 : 0] <= 0) return false;

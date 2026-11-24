@@ -216,6 +216,14 @@ int main() {
         assert(m.placed == 3 && m.play({2, 8}).legal && m.placed == 4 && m.board[4].owner == 0 &&
                m.modifier(first, 4) == 1);
         assert(m.play({2, 6}).legal && m.placed == 5 && m.board[4].owner == 0 && m.modifier(first, 4) == 0);
+        // On a custom odd span, the expiring play itself must not keep the bonus during direct capture.
+        {
+            auto expire = deal(Open);
+            expire.vanguardSpan = 1;
+            assert(expire.play({0, 4}).legal && expire.vanguardModifier(4) == 1);
+            // Second card exceeds span=1, so level (printed + 1) captures Vanguard immediately on that play.
+            assert(expire.play({0, 5}).legal && expire.board[4].owner == 1 && expire.vanguardModifier(4) == 0);
+        }
         while (!m.boardComplete()) {
             assert(m.play(m.legalMoves().front()).legal);
             assert(m.vanguardModifier(4) == 0);

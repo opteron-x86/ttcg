@@ -8,11 +8,11 @@
     "background": "#000000",
     "text": "#ffffff",
     "muted": "#a8a8a8",
-    "accent": "#ffffff",
+    "accent": "#ebe2cc",
     "line": "#ffffff59",
     "selection": "#4a4a4a",
-    "value": "#ffffff",
-    "notice": "#d6d6d6"
+    "value": "#e0c278",
+    "notice": "#e6be8a"
   },
   "ground": {
     "fill": "#000000a6",

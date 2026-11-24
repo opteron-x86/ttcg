@@ -113,8 +113,8 @@ int main() {
     refs[1].base = &modded;
     refs[2].base = &inn;
     refs[3].base = &shared;
-    TESFaction f[7];
-    for (int i = 0; i < 7; ++i) f[i].id = 0xFE001800 + i;
+    TESFaction f[8];
+    for (int i = 0; i < 8; ++i) f[i].id = 0xFE001800 + i;
     auto setup = [&](int i, int ref, BGSListForm& list, bool blacklist) {
         f[i].vendorData = {{blacklist}, &refs[ref], &list};
     };
@@ -126,6 +126,8 @@ int main() {
     setup(5, 3, food, false);
     setup(6, 0, exclusion, true);
     f[6].vendor = false;
+    // Ownership/non-trading faction with VENC set (like WhiterunBelethorsGoodsFaction) must not disqualify the chest.
+    f[7].vendorData = {{false}, &refs[0], nullptr};
     for (auto& faction : f) TESDataHandler::GetSingleton()->factions.push_back(&faction);
     TESLevItem roll;
     TESForm::forms[0x880] = &roll;

@@ -5,6 +5,9 @@ namespace ttcg {
 inline constexpr unsigned shopRestockHours = 48;
 inline constexpr int shopCopyLimit = 1000000, shopQuantityLimit = 99;
 inline bool specialistDealer(unsigned base) { return base == 0x1413A || base == 0x1329A; } // Revyn Sadri, Sayma
+// Specialist dealers unlock higher tiers as the player builds reputation:
+// Unknown/Unsung -> Tiers I-III, Recognized -> IV-V, Respected+ -> VI-VII.
+inline unsigned specialistMaxTier(unsigned rank) { return rank >= 3 ? 7 : rank >= 2 ? 5 : 3; }
 inline int shopPrice(CardID id) {
     const auto i = cardIndex(id);
     if (i < 0) return 0;
@@ -33,8 +36,10 @@ inline bool regionalShopCard(const Card& c, unsigned hold) {
            (std::string_view(c.groups).find(first[hold]) != std::string_view::npos ||
             std::string_view(c.groups).find(second[hold]) != std::string_view::npos);
 }
-inline bool refreshShop(MerchantStock& m, unsigned key, unsigned hour, unsigned hold, bool specialist) {
+inline bool refreshShop(MerchantStock& m, unsigned key, unsigned hour, unsigned hold, bool specialist,
+                        unsigned maxTier = 7) {
     if (m.generation && (hour < m.restockAt || m.goldCredit)) return false;
+    const int tierCap = std::clamp(int(maxTier), 1, 7);
     // Player-sold uniques are never generated and never expire.
     std::erase_if(m.resale, [](auto item) {
         const int i = cardIndex(item.first);
@@ -48,27 +53,35 @@ inline bool refreshShop(MerchantStock& m, unsigned key, unsigned hour, unsigned 
     std::set<CardID> selected;
     for (int slot = 0; slot < (specialist ? 14 : 10); ++slot) {
         const auto roll = rng() % 1000;
-        const int tier = specialist ? (roll < 10    ? 1
-                                       : roll < 40  ? 2
-                                       : roll < 100 ? 3
-                                       : roll < 350 ? 4
-                                       : roll < 650 ? 5
-                                       : roll < 900 ? 6
-                                                    : 7)
-                                    : (roll < 550   ? 1
-                                       : roll < 800 ? 2
-                                       : roll < 950 ? 3
-                                       : roll < 980 ? 4
-                                       : roll < 990 ? 5
-                                       : roll < 997 ? 6
-                                                    : 7);
+        const int rawTier = specialist ? (roll < 10    ? 1
+                                          : roll < 40  ? 2
+                                          : roll < 100 ? 3
+                                          : roll < 350 ? 4
+                                          : roll < 650 ? 5
+                                          : roll < 900 ? 6
+                                                       : 7)
+                                       : (roll < 550   ? 1
+                                          : roll < 800 ? 2
+                                          : roll < 950 ? 3
+                                          : roll < 980 ? 4
+                                          : roll < 990 ? 5
+                                          : roll < 997 ? 6
+                                                       : 7);
+        const int tier = specialist && tierCap < 7 ? (tierCap <= 3 ? (roll < 550   ? 1
+                                                                      : roll < 800 ? 2
+                                                                                   : 3)
+                                                                   : (roll < 50    ? 2
+                                                                      : roll < 200 ? 3
+                                                                      : roll < 600 ? 4
+                                                                                   : 5))
+                                                   : std::min(rawTier, tierCap);
         const auto r = rng() % 100;
-        const std::string_view rarity = specialist ? (r < 35   ? "Common"
-                                                      : r < 80 ? "Rare"
-                                                               : "Epic")
-                                                   : (r < 70   ? "Common"
-                                                      : r < 95 ? "Rare"
-                                                               : "Epic");
+        const std::string_view rarity = specialist && tierCap > 3 ? (r < 35   ? "Common"
+                                                                     : r < 80 ? "Rare"
+                                                                              : "Epic")
+                                                                  : (r < 70   ? "Common"
+                                                                     : r < 95 ? "Rare"
+                                                                              : "Epic");
         std::vector<CardID> pool;
         for (const auto& c : cards)
             if (officialCard(c) && c.available && !c.pending && !c.unique && c.tier == tier &&
@@ -85,7 +98,7 @@ inline bool refreshShop(MerchantStock& m, unsigned key, unsigned hour, unsigned 
     std::vector<CardID> additions;
     for (const auto& c : cards)
         if (const auto* e = expansionCard(c); e && (e->merchants & (specialist ? 2u : 1u)) && !c.unique &&
-                                              c.tier <= 7 && std::string_view(c.rarity) != "Legendary") {
+                                              c.tier <= tierCap && std::string_view(c.rarity) != "Legendary") {
             additions.push_back(c.form);
             if (regionalShopCard(c, hold)) additions.push_back(c.form);
         }

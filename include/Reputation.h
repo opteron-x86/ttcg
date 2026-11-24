@@ -19,8 +19,8 @@ inline ReputationRequirements reputationRequirements(unsigned hold) {
     return {10, 20, 35, 3, 5, 8, 2, 3, 2};
 }
 inline constexpr std::array<unsigned, 3> tournamentChampionshipPoints{6, 12, 20};
-inline constexpr std::array<unsigned, 3> tournamentPairingRenown{0, 2, 4};
-inline constexpr std::array<unsigned, 3> tournamentChampionshipRenown{0, 8, 20};
+inline constexpr std::array<unsigned, 3> tournamentPairingRenown{1, 2, 4};
+inline constexpr std::array<unsigned, 3> tournamentChampionshipRenown{4, 8, 20};
 inline unsigned tournamentChampionships(const CollectionSave& s, unsigned circuit) {
     unsigned total = 0;
     for (const auto& r : s.tournamentReputation) total += r.championships[circuit];
@@ -80,7 +80,10 @@ inline LocalReputation localReputation(const CollectionSave& s, unsigned hold) {
         r.expertWins < t.famousExperts)
         return r;
     r.rank = Famous;
-    if (r.masterWins && r.masterWins == r.mastersRequired) r.rank = Legendary;
+    if (r.mastersRequired ? (r.masterWins == r.mastersRequired)
+                          : ((r.expertWins >= t.famousExperts + 1 && r.quarters >= (t.famousPoints + 20) * 4) ||
+                             tournament.championships[1] + tournament.championships[2] > 0))
+        r.rank = Legendary;
     return r;
 }
 inline unsigned reputationFloor(unsigned rank) {
@@ -143,5 +146,10 @@ inline void recordTournamentReputation(CollectionSave& s, const Tournament& e, i
 }
 inline std::string reputationObjective(const CollectionSave& s, unsigned hold) {
     return localReputation(s, hold).title();
+}
+inline unsigned maxLocalReputationRank(const CollectionSave& s) {
+    unsigned best = Unknown;
+    for (unsigned h = 1; h <= s.tournamentReputation.size(); ++h) best = std::max(best, localReputation(s, h).rank);
+    return best;
 }
 }

@@ -26,8 +26,10 @@ float App::packStrip(ImVec2 at, float width) {
         text(pos + ImVec2(64, 9) * scale, packName(kind), 18, palette().ink);
         text(pos + ImVec2(64, 34) * scale, std::to_string(collection.packs[kind]) + " unopened", 15, palette().muted);
         if (button(kind ? "open-pack-tournament" : "open-pack", collection.busy ? "Opening…" : "Open",
-                   pos + ImVec2(tile - 104 * scale, 13 * scale), ImVec2(94, 36) * scale, true, enabled))
+                   pos + ImVec2(tile - 104 * scale, 13 * scale), ImVec2(94, 36) * scale, true, enabled)) {
+            soundCue("pack_open");
             request({{"action", "open-pack"}, {"kind", kind}});
+        }
         x += tile + 14 * scale;
     }
     return height + 14 * scale;
@@ -79,6 +81,12 @@ void App::packModal() {
     }
     const double now = ImGui::GetTime() - revealedAt, finished = starts.empty() ? 0 : starts.back() + turn;
     const bool revealing = now < finished;
+    static std::uint64_t lastPackSoundID = 0;
+    static unsigned packFlippedMask = 0;
+    if (lastPackSoundID != collection.revealID) {
+        lastPackSoundID = collection.revealID;
+        packFlippedMask = 0;
+    }
     auto* draw = ImGui::GetWindowDrawList();
     for (int n = 0; n < int(collection.revealed.size()); ++n) {
         const auto id = collection.revealed[n];
@@ -89,6 +97,11 @@ void App::packModal() {
         const float dealt = std::clamp(float((now - n * .05) / .25), 0.f, 1.f), fade = dealt * dealt * (3 - 2 * dealt);
         const float progress = float((now - starts[n]) / turn);
         const bool shown = progress >= .5f;
+        if (shown && !(packFlippedMask & (1u << n))) {
+            packFlippedMask |= 1u << n;
+            const int r = weight(c.rarity) + (foil ? 1 : 0);
+            soundCue(r >= 3 ? "pack_legendary" : r == 2 ? "pack_epic" : r == 1 ? "pack_rare" : "pack_common");
+        }
         const ImVec2 p(at.x + (size.x - rowWidth) * .5f + (n % columns) * (w + gap),
                        rowY + (n / columns) * (h + 52 * scale) + (1 - fade) * 18 * scale);
         ImGui::PushID(n);

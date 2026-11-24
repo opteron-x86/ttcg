@@ -33,9 +33,13 @@ void GameApp::shop(ImVec2 at, ImVec2 size) {
                                    rarities{"All rarities", "Common", "Rare", "Epic", "Legendary"};
     const float tierWidth = choiceWidth(tiers), rarityWidth = choiceWidth(rarities),
                 filterX = width - tierWidth - rarityWidth - 12 * scale;
+    const bool hasShopQuery = shopQuery[0] != 0;
+    const float shopClearW = hasShopQuery ? 34 * scale : 0.f;
     ImGui::SetCursorScreenPos(top);
-    ImGui::SetNextItemWidth(filterX - 18 * scale);
+    ImGui::SetNextItemWidth(filterX - 18 * scale - shopClearW);
     ImGui::InputTextWithHint("##shop-search", "Search cards", shopQuery, sizeof(shopQuery));
+    if (hasShopQuery && button("clear-shop-search", "×", top + ImVec2(filterX - 48 * scale, 0), ImVec2(30, 38) * scale))
+        shopQuery[0] = 0;
     ImGui::SetCursorScreenPos(top + ImVec2(filterX, 0));
     select("##shop-tier", shopTier, tiers, tierWidth);
     ImGui::SetCursorScreenPos(top + ImVec2(width - rarityWidth, 0));
