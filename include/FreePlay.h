@@ -4,7 +4,7 @@ namespace ttcg {
 inline unsigned challengeAcceptance(const CollectionSave& s, int i) {
     if (!s.starter || !unlockedOpponent(s, i) || !challengeReputationMet(s, i) || !opponentHasCards(s, i)) return 0;
     if (opponents[i].base == 0x13BA3 || opponents[i].traveller) return 100;
-    constexpr unsigned chances[] = {95, 90, 80, 60, 30, 12};
+    constexpr unsigned chances[] = {95, 92, 85, 75, 60, 40};
     const auto rep = localReputation(s, opponents[i].hold);
     return std::min(98u, chances[std::min(5u, opponents[i].level)] + std::min(35u, rep.quarters / 2) +
                              (rep.famous() ? 35u : 0u));

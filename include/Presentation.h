@@ -227,11 +227,12 @@ inline std::string snapshotJson(const ttcg::Match& match, std::uint64_t session,
         data.pop_back();
         data += ",\"group\":" + quote(stage.group < 0 ? "" : creatureGroups[stage.group]) + "}";
     }
+    const int activeVanguard = match.vanguard >= 0 && match.vanguardModifier(match.vanguard) != 0 ? match.vanguard : -1;
     data += std::format(
-        "],\"forcedHand\":{},\"redeals\":{},\"suddenDeath\":{},\"swapped\":[{},{}],\"opening\":{},\"musicEnabled\":{},\"musicAvailable\":{}}}",
-        match.forcedHand, match.redeals, active && match.suddenDeathPending() ? "true" : "false", match.swapped[0],
-        match.swapped[1], active && settling && match.placed == 0 ? "true" : "false", musicEnabled ? "true" : "false",
-        musicAvailable ? "true" : "false");
+        "],\"forcedHand\":{},\"vanguardSquare\":{},\"redeals\":{},\"suddenDeath\":{},\"swapped\":[{},{}],\"opening\":{},\"musicEnabled\":{},\"musicAvailable\":{}}}",
+        match.forcedHand, activeVanguard, match.redeals, active && match.suddenDeathPending() ? "true" : "false",
+        match.swapped[0], match.swapped[1], active && settling && match.placed == 0 ? "true" : "false",
+        musicEnabled ? "true" : "false", musicAvailable ? "true" : "false");
     return data;
 }
 }

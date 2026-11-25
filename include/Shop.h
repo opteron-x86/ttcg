@@ -4,7 +4,10 @@
 namespace ttcg {
 inline constexpr unsigned shopRestockHours = 48;
 inline constexpr int shopCopyLimit = 1000000, shopQuantityLimit = 99;
-inline bool specialistDealer(unsigned base) { return base == 0x1413A || base == 0x1329A; } // Revyn Sadri, Sayma
+// Revyn Sadri (Windhelm), Sayma (Solitude), Enthir (Winterhold), Fethis Alor (Solstheim).
+inline bool specialistDealer(unsigned base) {
+    return base == 0x1413Au || base == 0x1329Au || base == 0x1C19Cu || base == 0xDB018292u;
+}
 // Specialist dealers unlock higher tiers as the player builds reputation:
 // Unknown/Unsung -> Tiers I-III, Recognized -> IV-V, Respected+ -> VI-VII.
 inline unsigned specialistMaxTier(unsigned rank) { return rank >= 3 ? 7 : rank >= 2 ? 5 : 3; }
@@ -36,6 +39,29 @@ inline bool regionalShopCard(const Card& c, unsigned hold) {
            (std::string_view(c.groups).find(first[hold]) != std::string_view::npos ||
             std::string_view(c.groups).find(second[hold]) != std::string_view::npos);
 }
+// Deterministic featured high-tier Rare/Epic single for a specialist refresh (10% foil).
+inline CardID specialistFeaturedCard(unsigned key, unsigned generation, unsigned hold, unsigned maxTier = 7) {
+    if (!generation) return 0;
+    const int tierCap = std::clamp(int(maxTier), 1, 7);
+    std::mt19937 rng(key ^ (generation * seedSpread) ^ 0x46454154u);
+    const std::string_view rarity = (tierCap >= 5 ? rng() % 100 < 50 : rng() % 100 < 40) ? "Epic" : "Rare";
+    std::vector<CardID> pool;
+    for (const auto& c : cards)
+        if (officialCard(c) && c.available && !c.pending && !c.unique && c.tier == tierCap &&
+            std::string_view(c.rarity) == rarity) {
+            pool.push_back(c.form);
+            if (regionalShopCard(c, hold)) pool.push_back(c.form);
+        }
+    if (pool.empty()) {
+        for (const auto& c : cards)
+            if (officialCard(c) && c.available && !c.pending && !c.unique && c.tier == tierCap &&
+                (std::string_view(c.rarity) == "Rare" || std::string_view(c.rarity) == "Epic"))
+                pool.push_back(c.form);
+    }
+    if (pool.empty()) return 0;
+    const auto id = pool[rng() % pool.size()];
+    return id | (rng() % 100 < 10 ? foilFlag : 0u);
+}
 inline bool refreshShop(MerchantStock& m, unsigned key, unsigned hour, unsigned hold, bool specialist,
                         unsigned maxTier = 7) {
     if (m.generation && (hour < m.restockAt || m.goldCredit)) return false;
@@ -51,7 +77,15 @@ inline bool refreshShop(MerchantStock& m, unsigned key, unsigned hour, unsigned 
     m.restockAt = std::min(100000000u, hour + shopRestockHours);
     std::mt19937 rng(key ^ (m.generation * seedSpread) ^ 0x43415244u);
     std::set<CardID> selected;
-    for (int slot = 0; slot < (specialist ? 14 : 10); ++slot) {
+    int startSlot = 0;
+    if (specialist) {
+        if (const auto featured = specialistFeaturedCard(key, m.generation, hold, unsigned(tierCap))) {
+            selected.insert(baseCardID(featured));
+            m.stock[featured] = 1;
+            startSlot = 1;
+        }
+    }
+    for (int slot = startSlot; slot < (specialist ? 14 : 10); ++slot) {
         const auto roll = rng() % 1000;
         const int rawTier = specialist ? (roll < 10    ? 1
                                           : roll < 40  ? 2

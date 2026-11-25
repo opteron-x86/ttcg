@@ -35,7 +35,7 @@ int main() {
         auto id = newTournament(s, h, 100);
         assert(id);
         auto* e = tournament(s, id);
-        assert(e->hold == h && e->starts == 100 && e->ends == 172 && validRules(e->rules));
+        assert(e->hold == h && e->starts == 100 && e->ends == 220 && validRules(e->rules));
         assert(!e->invitation && !e->joined);
         for (auto base : e->bracket)
             if (base) assert(opponents[opponentIndex(base)].level >= 2);
@@ -201,10 +201,10 @@ int main() {
     expiry.tournaments.nextRegular.fill(1000);
     expiry.tournaments.nextCircuit.fill(1000);
     const auto untouched = expiry.player;
-    tickTournaments(expiry, 172);
+    tickTournaments(expiry, 220);
     assert(tournament(expiry, expires)->eliminated && tournament(expiry, expires)->awarded &&
            expiry.player == untouched);
-    assert(!enterTournament(expiry, expires, 173, bank));
+    assert(!enterTournament(expiry, expires, 221, bank));
     unsigned foils = 0, epics = 0, commons = 0;
     for (unsigned seed = 1; seed <= 1000; ++seed) {
         auto pack = tournamentPack(seed);

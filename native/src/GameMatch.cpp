@@ -470,6 +470,24 @@ std::pair<ImVec2, ImVec2> GameApp::table(const Json& data, ImVec2 at, ImVec2 siz
         skinRule(a, ImVec2(a.x, b.y), .7f);
         skinRule(ImVec2(b.x, a.y), b, .7f);
     }
+    // Under Same Wall, mark each outer board edge with a subtle gold "A" medallion.
+    if (number(data, "rules") & 8192) {
+        const float r = 10.5f * scale;
+        const ImU32 wallInk = goldInk(), wallBg = IM_COL32(12, 12, 12, 220);
+        const auto markWall = [&](ImVec2 centre) {
+            d->AddCircleFilled(centre, r, wallBg, 24);
+            d->AddCircle(centre, r, fade(wallInk, .85f), 24, std::max(1.1f, scale));
+            text(centre + ImVec2(0, -8.5f * scale), "A", 15, wallInk, 0, true);
+        };
+        for (int i = 0; i < 3; ++i) {
+            const float cx = boardAt.x + 11 * scale + i * (tileW + gap) + tileW * .5f;
+            const float cy = boardAt.y + 11 * scale + i * (tileH + gap) + tileH * .5f;
+            markWall(ImVec2(cx, boardAt.y - 2 * scale));
+            markWall(ImVec2(cx, boardAt.y + boardH + 2 * scale));
+            markWall(ImVec2(boardAt.x - 2 * scale, cy));
+            markWall(ImVec2(boardAt.x + boardW + 2 * scale, cy));
+        }
+    }
     const float handArea = (size.x - boardW) / 2 - 30 * scale;
     const bool stack = demo;
     const bool live = !demo && label(state, "phase") == "match";
@@ -738,11 +756,26 @@ std::pair<ImVec2, ImVec2> GameApp::table(const Json& data, ImVec2 at, ImVec2 siz
             const int firstVertex = d->VtxBuffer.Size;
             const bool moving = square == clock.placedSquare && clock.placedHand >= 0 && animating && elapsed < .36;
             if (!moving) softShadow(pos, cardSize, .9f + lift, 7 + 7 * lift);
-            if (!moving)
+            if (!moving) {
                 displayCard(number(cell, "card", -1), pos, cardSize,
                             highlight || (ImGui::IsItemFocused() && ImGui::GetIO().NavVisible), owner,
                             (demo ? MaterialSlot::demoBoard : MaterialSlot::board) + square,
                             itemNumber(member(data, "modifiers"), square, 0), false, CardContext::Board);
+                if (square == number(data, "vanguardSquare", -1)) {
+                    // Subtle golden shield crest in upper-right clear of edge medallions and +/- pill.
+                    const float u = tileW / 180.f;
+                    const ImVec2 vc(pos.x + tileW - 22 * u, pos.y + 22 * u);
+                    const ImVec2 shield[]{vc + ImVec2(0, -12 * u),    vc + ImVec2(10 * u, -8 * u),
+                                          vc + ImVec2(9 * u, 3 * u),  vc + ImVec2(0, 12 * u),
+                                          vc + ImVec2(-9 * u, 3 * u), vc + ImVec2(-10 * u, -8 * u)};
+                    const ImU32 crest = goldInk();
+                    d->AddConvexPolyFilled(shield, 6, IM_COL32(14, 12, 8, 225));
+                    d->AddPolyline(shield, 6, fade(crest, .92f), ImDrawFlags_Closed, std::max(1.3f, 1.6f * u));
+                    const ImVec2 inner[]{vc + ImVec2(-4.5f * u, -4 * u), vc + ImVec2(0, 5 * u),
+                                         vc + ImVec2(4.5f * u, -4 * u)};
+                    d->AddPolyline(inner, 3, crest, 0, std::max(1.5f, 1.9f * u));
+                }
+            }
             if (turnWidth < 1 || lift > 0)
                 scaleVertices(firstVertex, pos + cardSize * .5f,
                               ImVec2(turnWidth * (1 + .07f * lift), 1 + .07f * lift));

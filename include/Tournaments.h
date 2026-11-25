@@ -616,7 +616,7 @@ inline unsigned newTournament(CollectionSave& s, unsigned hold, unsigned hour, b
     e.hold = hold;
     e.announced = hour;
     e.starts = hour;
-    e.ends = hour + (circuit ? 7 : 3) * 24;
+    e.ends = hour + (circuit ? 7 : 5) * 24;
     e.development = development;
     e.rules = randomTournamentRules(rng);
     const auto eligible = tournamentEligibility(s, hold);
@@ -675,10 +675,10 @@ inline void tickTournaments(CollectionSave& s, unsigned hour, unsigned currentHo
         }
     constexpr unsigned rotation[]{1, 8, 2, 6, 3, 9, 4, 7, 5, 10};
     if (!ts.nextRegular[0]) {
-        // Spread the first local season over 37 days; subsequent dates are per hold.
-        for (unsigned n = 0; n < 10; ++n) ts.nextRegular[rotation[n] - 1] = hour + (1 + n * 37 / 10) * 24;
-        ts.nextCircuit = {hour + (21 + tournamentHash(hour ^ 0x1A71) % 15) * 24,
-                          hour + (60 + tournamentHash(hour ^ 0xAA57) % 31) * 24};
+        // Stagger the opening local season over 10 days; subsequent dates repeat every 10-15 days per hold.
+        for (unsigned n = 0; n < 10; ++n) ts.nextRegular[rotation[n] - 1] = hour + (1 + n) * 24;
+        ts.nextCircuit = {hour + (14 + tournamentHash(hour ^ 0x1A71) % 8) * 24,
+                          hour + (30 + tournamentHash(hour ^ 0xAA57) % 16) * 24};
     } else {
         unsigned activeRegular =
             std::count_if(ts.events.begin(), ts.events.end(), [](const auto& e) { return !e.circuit && !e.awarded; });
@@ -689,14 +689,14 @@ inline void tickTournaments(CollectionSave& s, unsigned hour, unsigned currentHo
                     earliest = ts.nextRegular[h];
                     nextHold = h + 1;
                 }
-                ts.nextRegular[h] = hour + (30 + tournamentHash(hour ^ (h + 1) * seedSpread) % 16) * 24;
+                ts.nextRegular[h] = hour + (10 + tournamentHash(hour ^ (h + 1) * seedSpread) % 6) * 24;
             }
         // Missed dates never spawn a backlog after waiting or a long absence.
-        if (nextHold && activeRegular < 3) newTournament(s, nextHold, hour, false, 0);
+        if (nextHold && activeRegular < 5) newTournament(s, nextHold, hour, false, 0);
         for (unsigned c = 1; c <= 2; ++c)
             if (!developmentCircuits[c] && hour >= ts.nextCircuit[c - 1]) {
-                const unsigned days = c == 1 ? 21 + tournamentHash(hour ^ ts.sequence ^ c) % 15
-                                             : 60 + tournamentHash(hour ^ ts.sequence ^ c) % 31;
+                const unsigned days = c == 1 ? 14 + tournamentHash(hour ^ ts.sequence ^ c) % 8
+                                             : 30 + tournamentHash(hour ^ ts.sequence ^ c) % 16;
                 ts.nextCircuit[c - 1] = hour + days * 24;
                 const bool waiting = std::any_of(ts.events.begin(), ts.events.end(), [&](const auto& e) {
                     return e.circuit == c && !e.awarded && !e.ends;

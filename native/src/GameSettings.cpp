@@ -263,18 +263,30 @@ void GameApp::settings(ImVec2 at, ImVec2 size) {
                {trs("settings.lettering.skinTitle", "Skin: Title case"), trs("settings.lettering.title", "Title case"),
                 trs("settings.lettering.upper", "Uppercase")});
         if (face.legacy()) {
-            heading(trc("settings.section.cardValues", "Card values"));
-            slider(trc("settings.shadowOpacity", "Shadow opacity"), "rank-shadow-opacity", "rankShadowOpacity", 100,
-                   "%d%%");
-            slider(trc("settings.shadowBlur", "Shadow blur"), "rank-shadow-blur", "rankShadowBlur", 8);
-            slider(trc("settings.shadowOffset", "Shadow offset"), "rank-shadow-offset", "rankShadowOffset", 6);
-            toggle(trc("settings.stroke", "Stroke"), "rank-stroke", "rankStroke", trc("settings.skin", "Skin"));
-            if (valueOf("rankStroke"))
-                slider(trc("settings.strokeWeight", "Stroke weight"), "rank-stroke-weight", "rankStrokeWeight", 30,
-                       "%.1f px", true);
-            else
-                textBlock(trs("settings.strokeDefault", "Skin default: 1 px stroke."), width, 18, palette().muted);
-            if (action(trc("settings.resetCardValues", "Reset card values"))) send("settings", "rank-finish-reset 0");
+            const auto ap = ImGui::GetCursorScreenPos();
+            text(ap + ImVec2(0, 9) * scale, trs("settings.advancedFrame", "Advanced frame styling"), 18, palette().ink,
+                 width - 115 * scale);
+            if (button("advanced-frame-toggle",
+                       showAdvancedFrameSettings ? trc("settings.hide", "Hide") : trc("settings.show", "Show"),
+                       ap + ImVec2(width - 84 * scale, 0), ImVec2(84, 36) * scale, showAdvancedFrameSettings))
+                showAdvancedFrameSettings = !showAdvancedFrameSettings;
+            ImGui::SetCursorScreenPos(ap + ImVec2(0, 58) * scale);
+            ImGui::Dummy(ImVec2(width, 0));
+            if (showAdvancedFrameSettings) {
+                heading(trc("settings.section.cardValues", "Card values"));
+                slider(trc("settings.shadowOpacity", "Shadow opacity"), "rank-shadow-opacity", "rankShadowOpacity", 100,
+                       "%d%%");
+                slider(trc("settings.shadowBlur", "Shadow blur"), "rank-shadow-blur", "rankShadowBlur", 8);
+                slider(trc("settings.shadowOffset", "Shadow offset"), "rank-shadow-offset", "rankShadowOffset", 6);
+                toggle(trc("settings.stroke", "Stroke"), "rank-stroke", "rankStroke", trc("settings.skin", "Skin"));
+                if (valueOf("rankStroke"))
+                    slider(trc("settings.strokeWeight", "Stroke weight"), "rank-stroke-weight", "rankStrokeWeight", 30,
+                           "%.1f px", true);
+                else
+                    textBlock(trs("settings.strokeDefault", "Skin default: 1 px stroke."), width, 18, palette().muted);
+                if (action(trc("settings.resetCardValues", "Reset card values")))
+                    send("settings", "rank-finish-reset 0");
+            }
         }
         heading(trc("settings.section.cardBack", "Card back"));
         int i = 0;

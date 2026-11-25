@@ -23,15 +23,22 @@ inline bool albumEligible(RE::Actor* actor) {
 }
 inline unsigned tagAlbumSellers() {
     if (!albumSeller) return 0;
+    auto* data = RE::TESDataHandler::GetSingleton();
+    auto* enthir = data ? data->LookupForm<RE::TESNPC>(0x1C19C, "Skyrim.esm") : nullptr;
+    auto* fethis = data ? data->LookupForm<RE::TESNPC>(0x018292, "Dragonborn.esm") : nullptr;
     unsigned count = 0;
-    for (auto npc : RE::TESDataHandler::GetSingleton()->GetFormArray<RE::TESNPC>()) {
+    for (auto npc : data->GetFormArray<RE::TESNPC>()) {
         if (!npc || npc->IsInFaction(albumSeller)) continue;
+        bool eligible = (npc == enthir || npc == fethis);
         for (auto faction : factions)
             if (npc->IsInFaction(faction)) {
-                npc->factions.push_back({albumSeller, 0});
-                ++count;
+                eligible = true;
                 break;
             }
+        if (eligible) {
+            npc->factions.push_back({albumSeller, 0});
+            ++count;
+        }
     }
     return count;
 }

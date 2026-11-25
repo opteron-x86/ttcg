@@ -29,7 +29,7 @@ class GameApp final : public App {
     bool swapSoundPlayed = false, suddenDeathSoundPlayed = false;
     std::uint64_t packSoundReveal = 0;
     unsigned packSoundMask = 0;
-    bool history = false, showRuleReference = false;
+    bool history = false, showRuleReference = false, showAdvancedFrameSettings = false;
     std::set<unsigned> seenEvents;
     std::string topic = "play";
     int demoStep = 0;

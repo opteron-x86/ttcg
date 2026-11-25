@@ -3,7 +3,7 @@
 #include "Presentation.h"
 #include "GameDate.h"
 namespace ttcg {
-inline constexpr unsigned cultureCooldown = 168;
+inline constexpr unsigned cultureCooldown = 72;
 inline constexpr unsigned spreadPlayerLimit = 3, spreadWinChance = 35, spreadOtherChance = 20,
                           incidentalAbolitionChance = 2;
 inline unsigned chooseCultureRule(unsigned mask, unsigned seed) {
@@ -92,7 +92,7 @@ inline bool answerSpread(CollectionSave& s, int i, unsigned hour, bool accept) {
 }
 inline bool canAbolish(const CollectionSave& s, int i, unsigned hour) {
     return cultureOpponent(s, i) && opponents[i].level >= 4 && !s.culture.pending.kind &&
-           localReputation(s, opponents[i].hold).famous() &&
+           localReputation(s, opponents[i].hold).rank >= Respected &&
            hour >= regionalCulture(s, opponents[i].hold).abolitionAfter && regionalRemovals(s, opponents[i].hold, hour);
 }
 inline bool challengeAbolition(CollectionSave& s, int i, unsigned hour, unsigned rule) {
@@ -173,7 +173,7 @@ inline CultureChange finishRuleCulture(CollectionSave& s, int i, int winner, uns
     return change;
 }
 inline std::string cultureChangeText(const CultureChange& c) {
-    if (c.abolitionFailed) return "The rule stays. You can challenge for abolition again in seven game days.";
+    if (c.abolitionFailed) return "The rule stays. You can challenge for abolition again in three game days.";
     if (c.spreadFailed) return "The visiting rule did not catch on. Local rules are unchanged.";
     std::string text;
     for (unsigned bit : ruleFlags)
@@ -215,8 +215,9 @@ inline std::string cultureJson(const CollectionSave& s, int i, unsigned hold, un
         pending.kind == 1 ? pending.rule : 0, pending.kind == 2 ? pending.rule : 0,
         available && canAbolish(s, i, hour) ? "true" : "false",
         available && i >= 0 && opponents[i].level >= 4 ? "true" : "false",
-        localReputation(s, hold).famous() ? "true" : "false", cr.abolitionAfter > hour ? cr.abolitionAfter - hour : 0,
-        holdTerms(s, hold).rules, regionalRemovals(s, hold, hour), quote(notice),
+        localReputation(s, hold).rank >= Respected ? "true" : "false",
+        cr.abolitionAfter > hour ? cr.abolitionAfter - hour : 0, holdTerms(s, hold).rules,
+        regionalRemovals(s, hold, hour), quote(notice),
         quote(s.culture.carriedHold ? holdName(s.culture.carriedHold) : ""), s.culture.carriedRules);
 }
 }

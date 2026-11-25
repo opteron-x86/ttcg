@@ -31,7 +31,17 @@ int main() {
     assert(shopPrice(id) == 25 && shopSalePrice(id) == 5 && shopPrice(epic) == 1800 &&
            shopPrice(epic | foilFlag) == 5400);
     assert(shopPrice(unique) == 36000 && shopSalePrice(unique) == 7200);
-    assert(specialistDealer(0x1413A) && specialistDealer(0x1329A) && !specialistDealer(0x1C1AA));
+    assert(specialistDealer(0x1413A) && specialistDealer(0x1329A) && specialistDealer(0x1C19C) &&
+           specialistDealer(0xDB018292) && !specialistDealer(0x1C1AA));
+    // Specialist refreshes guarantee a Featured Rare/Epic single at the unlocked tier cap.
+    {
+        MerchantStock feat;
+        assert(refreshShop(feat, 777, 100, 7, true, 5));
+        const auto pick = specialistFeaturedCard(777, feat.generation, 7, 5);
+        assert(pick && feat.stock.contains(pick) && cards[cardIndex(pick)].tier == 5 &&
+               (std::string_view(cards[cardIndex(pick)].rarity) == "Rare" ||
+                std::string_view(cards[cardIndex(pick)].rarity) == "Epic"));
+    }
     // Stock is small, stable and distinct. Dealers have a higher-tier selection,
     // but neither pool can mint a unique, pending card or legendary.
     long regularTiers = 0, specialTiers = 0, regularPremium = 0, specialPremium = 0;

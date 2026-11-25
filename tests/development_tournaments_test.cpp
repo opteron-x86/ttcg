@@ -34,30 +34,30 @@ int main() {
         assert(made.size() == 1);
         const auto id = made.front();
         const auto* e = tournament(s, id);
-        assert(e && e->hold == hold && !e->fee && !e->invitation && e->ends == 172 && e->discovered);
+        assert(e && e->hold == hold && !e->fee && !e->invitation && e->ends == 220 && e->discovered);
         assert(s.starter && s.tournaments.events.size() == 1 && tournamentEntryAvailable(*e, 100));
         assert(tournamentsJson(s, 100, hold, hold).find("\"canEnter\":true") != std::string::npos);
         assert(tournamentsJson(s, 100, hold).find("\"canEnter\":false") != std::string::npos);
         assert(tournamentsJson(s, 100, hold % 10 + 1, hold).find("\"canEnter\":false") != std::string::npos);
-        assert(updateDevelopmentTournaments(s, settings, 101, hold).empty() && tournament(s, id)->ends == 172);
+        assert(updateDevelopmentTournaments(s, settings, 101, hold).empty() && tournament(s, id)->ends == 220);
         savedCorrectly(s);
     }
     auto old = eventFor(s, 0);
-    assert(updateDevelopmentTournaments(s, settings, 172, 10).size() == 1 && !tournament(s, old));
+    assert(updateDevelopmentTournaments(s, settings, 220, 10).size() == 1 && !tournament(s, old));
     auto id = eventFor(s, 0);
-    assert(enterTournament(s, id, 172, bank) && bank.gold == 0);
-    assert(updateDevelopmentTournaments(s, settings, 173, 1).empty() && tournament(s, id)->hold == 10);
+    assert(enterTournament(s, id, 220, bank) && bank.gold == 0);
+    assert(updateDevelopmentTournaments(s, settings, 221, 1).empty() && tournament(s, id)->hold == 10);
     settings.regularTournaments = false;
-    assert(updateDevelopmentTournaments(s, settings, 174, 10).empty() && tournament(s, id)->joined);
+    assert(updateDevelopmentTournaments(s, settings, 222, 10).empty() && tournament(s, id)->joined);
     assert(withdrawTournament(s, id));
     settings.regularTournaments = true;
-    assert(updateDevelopmentTournaments(s, settings, 175, 10).empty()); // Result must be acknowledged first.
+    assert(updateDevelopmentTournaments(s, settings, 223, 10).empty()); // Result must be acknowledged first.
     leaveTournamentRewards(*tournament(s, id));
-    assert(updateDevelopmentTournaments(s, settings, 175, 10).size() == 1);
+    assert(updateDevelopmentTournaments(s, settings, 223, 10).size() == 1);
     assert(s.tournaments.events.size() == 2 && tournament(s, id)->awarded);
     savedCorrectly(s);
     settings.enabled = false;
-    updateDevelopmentTournaments(s, settings, 175, 10);
+    updateDevelopmentTournaments(s, settings, 223, 10);
     assert(s.tournaments.events.size() == 1 && tournament(s, id)->joined);
 
     // Each higher circuit works independently, with an actual queued/delivered

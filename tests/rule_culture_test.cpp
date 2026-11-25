@@ -261,13 +261,13 @@ int main(int argc, char**) {
     assert(!challengeAbolition(s, expert, 0, Decimation));
     assert(challengeAbolition(s, expert, 0, Same));
     assert(s.culture.pending.rules == (Open | Same));
-    assert(s.culture.regions[falkreathHold].abolitionAfter == 168);
+    assert(s.culture.regions[falkreathHold].abolitionAfter == cultureCooldown);
     s = roundtrip(s);
     assert(!canAbolish(s, expert, 0));
     abandonRuleCulture(s, 2);
-    assert(!canAbolish(s, expert, 169) && canAbolish(s, expert, 170));
+    assert(!canAbolish(s, expert, 2 + cultureCooldown - 1) && canAbolish(s, expert, 2 + cultureCooldown));
     for (int i = 1; i < int(opponents.size()); ++i)
-        if (opponents[i].hold == falkreathHold) assert(!canAbolish(s, i, 169));
+        if (opponents[i].hold == falkreathHold) assert(!canAbolish(s, i, 2 + cultureCooldown - 1));
     famous(s, haafingarHold);
     assert(canAbolish(s, otherExpert, 2));
     for (int winner : {1, -1, 0}) {
@@ -277,7 +277,7 @@ int main(int argc, char**) {
         change = finishRuleCulture(s, expert, winner, Open | Same, h + 1);
         assert(change.abolitionFailed == (winner != 0));
         assert(bool(holdTerms(s, falkreathHold).rules & Same) == (winner != 0));
-        assert(!canAbolish(s, expert, h + 168));
+        assert(!canAbolish(s, expert, h + cultureCooldown));
         roundtrip(s);
     }
     auto h = s.culture.regions[falkreathHold].abolitionAfter;
@@ -285,7 +285,7 @@ int main(int argc, char**) {
     assert(startCultureMatch(s, expert, Open));
     change = finishRuleCulture(s, expert, 0, Open, h);
     assert(change.removed == Open && holdTerms(s, falkreathHold).rules == 0);
-    assert(!canAbolish(s, expert, h + 168));
+    assert(!canAbolish(s, expert, h + cultureCooldown));
     // A pending trial is not a completed game; abandoning it never changes custom.
     s = saved;
     assert(answerSpread(s, east, hour, true));

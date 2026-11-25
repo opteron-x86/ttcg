@@ -154,8 +154,11 @@ bool decodeTournaments(Get get, TournamentState& s, ValidCard card, ValidRules r
         const bool awaiting = e.circuit && (e.invitation == 1 || e.invitation == 2);
         if (awaiting) {
             if (e.starts || e.ends || e.joined || e.discovered || e.notified || e.bracket[14]) return false;
-        } else if (e.starts < e.announced || e.ends != e.starts + (e.circuit ? 7u : 3u) * 24)
-            return false;
+        } else {
+            const bool validDuration = e.circuit ? e.ends == e.starts + 7u * 24
+                                                 : (e.ends == e.starts + 5u * 24 || e.ends == e.starts + 3u * 24);
+            if (e.starts < e.announced || !validDuration) return false;
+        }
         if ((e.joined && !e.discovered) || (e.notified && !e.discovered) ||
             (e.circuit && e.discovered && e.invitation != 3))
             return false;

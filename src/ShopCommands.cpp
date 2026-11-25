@@ -30,8 +30,12 @@ bool shopAvailable(RE::Actor* actor) {
 std::string shopJson(RE::Actor* actor) {
     if (!shop.key || !saved.merchants.contains(shop.key)) return "null";
     ShopBank bank(shop.key);
-    return ttcg::shopJson(saved, saved.merchants.at(shop.key), shop.visit, actor ? actor->GetName() : "Merchant",
-                          shop.specialist, bank.count(0), bank.count(1), shop.notice);
+    const auto& m = saved.merchants.at(shop.key);
+    const unsigned maxTier = shop.specialist ? ttcg::specialistMaxTier(ttcg::maxLocalReputationRank(saved)) : 7u;
+    const auto featured =
+        shop.specialist ? ttcg::specialistFeaturedCard(shop.key, m.generation, actorHold(actor), maxTier) : 0u;
+    return ttcg::shopJson(saved, m, shop.visit, actor ? actor->GetName() : "Merchant", shop.specialist, bank.count(0),
+                          bank.count(1), shop.notice, featured);
 }
 void closeShop() {
     if (shop.key && saved.merchants.contains(shop.key)) {

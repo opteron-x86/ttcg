@@ -4,7 +4,7 @@
 namespace ttcg {
 inline std::string shopJson(const CollectionSave& s, const MerchantStock& m, const ShopVisit& visit,
                             std::string_view name, bool specialist, int gold, int merchantGold,
-                            std::string_view notice = {}) {
+                            std::string_view notice = {}, CardID featured = 0) {
     std::string out = "{\"name\":" + quote(name) + ",\"specialist\":" + (specialist ? "true" : "false") +
                       ",\"gold\":" + std::to_string(gold) + ",\"merchantGold\":" + std::to_string(merchantGold) +
                       ",\"pending\":" + (s.goldCredit || m.goldCredit ? "true" : "false") +
@@ -16,10 +16,12 @@ inline std::string shopJson(const CollectionSave& s, const MerchantStock& m, con
         if (n > 0 && shopCard(id)) {
             if (!first) out += ',';
             first = false;
+            const bool isFeatured = specialist && featured && id == featured && count(m.stock, id) > 0;
             out += "{\"id\":" + std::to_string(displayIndex(id)) + ",\"count\":" + std::to_string(n) +
                    ",\"price\":" + std::to_string(shopPrice(id)) +
                    ",\"buyback\":" + std::to_string(std::min(count(visit.buyback, id), count(m.resale, id))) +
-                   ",\"salePrice\":" + std::to_string(shopSalePrice(id)) + "}";
+                   ",\"salePrice\":" + std::to_string(shopSalePrice(id)) +
+                   ",\"featured\":" + (isFeatured ? "true" : "false") + "}";
         }
     out += "],\"sell\":[";
     first = true;

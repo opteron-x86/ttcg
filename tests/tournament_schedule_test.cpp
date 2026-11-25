@@ -34,7 +34,7 @@ int main() {
     auto s = world();
     const auto id = newTournament(s, 1, 100);
     auto* e = tournament(s, id);
-    assert(e && e->starts == 100 && e->ends == 172 && !e->invitation && !e->discovered);
+    assert(e && e->starts == 100 && e->ends == 220 && !e->invitation && !e->discovered);
     assert(!recordTournamentInvitation(s, tournamentLetter(*e), false, 100, id));
     assert(!enterTournament(s, id, 100, bank));
     discoverTournaments(s, 2, 100);
@@ -54,21 +54,21 @@ int main() {
     CollectionSave seen;
     assert(decodeCollection(encodeCollection(s), seen));
     assert(!tournamentNotice(seen, 1, 100) && tournament(seen, id)->notified);
-    assert(enterTournament(s, id, 171, bank) && e->ends == 172 && bank.gold == 9950);
-    assert(startTournamentRound(s, id, 171));
+    assert(enterTournament(s, id, 219, bank) && e->ends == 220 && bank.gold == 9950);
+    assert(startTournamentRound(s, id, 219));
     assert(recordTournamentMatch(s, id, -1));
-    assert(!startTournamentRound(s, id, 172));
-    tickTournaments(s, 172, 1);
+    assert(!startTournamentRound(s, id, 220));
+    tickTournaments(s, 220, 1);
     assert(e->eliminated && e->awarded && e->bracket[14] != tournamentPlayer && e->announcement == 4);
-    assert(tournamentsJson(s, 172, 1).find("\"joined\":true") != std::string::npos);
-    assert(!enterTournament(s, id, 172, bank));
+    assert(tournamentsJson(s, 220, 1).find("\"joined\":true") != std::string::npos);
+    assert(!enterTournament(s, id, 220, bank));
     checkReservations(s);
     auto never = world();
     auto missed = newTournament(never, 2, 200);
     discoverTournaments(never, 2, 200);
-    tickTournaments(never, 272, 2);
+    tickTournaments(never, 320, 2);
     assert(tournament(never, missed)->awarded);
-    assert(tournamentsJson(never, 272, 2).find("\"events\":[]") != std::string::npos);
+    assert(tournamentsJson(never, 320, 2).find("\"events\":[]") != std::string::npos);
     // Three regular fields and a courier event can coexist, without shared NPCs/prizes.
     auto overlap = world();
     for (unsigned h = 1; h <= 3; ++h) assert(newTournament(overlap, h, 400));
@@ -103,8 +103,8 @@ int main() {
     assert(ts.events.empty());
     std::set<unsigned> initialDates(ts.nextRegular.begin(), ts.nextRegular.end());
     assert(initialDates.size() == 10);
-    assert(ts.nextCircuit[0] >= 100 + 21 * 24 && ts.nextCircuit[0] <= 100 + 35 * 24);
-    assert(ts.nextCircuit[1] >= 100 + 60 * 24 && ts.nextCircuit[1] <= 100 + 90 * 24);
+    assert(ts.nextCircuit[0] >= 100 + 14 * 24 && ts.nextCircuit[0] <= 100 + 21 * 24);
+    assert(ts.nextCircuit[1] >= 100 + 30 * 24 && ts.nextCircuit[1] <= 100 + 45 * 24);
     std::set<unsigned> holds, circuits;
     unsigned lastSequence = 0;
     for (unsigned hour = 101; hour <= 100 + 180 * 24; hour += 24) {
@@ -113,13 +113,13 @@ int main() {
         tickTournaments(calendar, hour, 1);
         for (unsigned h = 0; h < 10; ++h)
             if (ts.nextRegular[h] != oldRegular[h])
-                assert(ts.nextRegular[h] >= hour + 30 * 24 && ts.nextRegular[h] <= hour + 45 * 24);
+                assert(ts.nextRegular[h] >= hour + 10 * 24 && ts.nextRegular[h] <= hour + 15 * 24);
         for (unsigned c = 0; c < 2; ++c)
             if (ts.nextCircuit[c] != oldCircuit[c])
-                assert(ts.nextCircuit[c] >= hour + (c ? 60 : 21) * 24 &&
-                       ts.nextCircuit[c] <= hour + (c ? 90 : 35) * 24);
+                assert(ts.nextCircuit[c] >= hour + (c ? 30 : 14) * 24 &&
+                       ts.nextCircuit[c] <= hour + (c ? 45 : 21) * 24);
         assert(std::count_if(ts.events.begin(), ts.events.end(),
-                             [](const auto& e) { return !e.circuit && !e.awarded; }) <= 3);
+                             [](const auto& e) { return !e.circuit && !e.awarded; }) <= 5);
         for (const auto& event : ts.events)
             if (event.id > lastSequence) {
                 circuits.insert(event.circuit);
@@ -141,7 +141,7 @@ int main() {
     checkReservations(calendar);
     auto capped = world();
     tickTournaments(capped, 10);
-    for (unsigned h = 1; h <= 3; ++h) assert(newTournament(capped, h, 20));
+    for (unsigned h = 1; h <= 5; ++h) assert(newTournament(capped, h, 20));
     capped.tournaments.nextRegular.fill(20);
     capped.tournaments.nextCircuit.fill(999999);
     auto beforeCap = capped.tournaments.sequence;

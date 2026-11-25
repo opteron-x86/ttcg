@@ -364,11 +364,17 @@ void App::decks(ImVec2 at, ImVec2 size) {
     } else {
         const bool anyFilled =
             std::any_of(collection.deck.begin(), collection.deck.end(), [](auto id) { return id != 0; });
-        text(ImVec2(at.x, y + 6 * scale),
-             next >= 0 ? trFmt("deck.fillSlot", "Fill slot {slot}", {{"slot", std::to_string(next + 1)}})
-                       : trs("deck.selectSlot", "Select a slot to edit"),
-             15, palette().muted);
-        if (button("deck-sort", trc("deck.sort", "Sort"), ImVec2(at.x + side - 156 * scale, y), ImVec2(72, 32) * scale,
+        const bool anyOwned = std::any_of(collection.cards.begin(), collection.cards.end(),
+                                          [](const auto& c) { return c.owned[0] + c.owned[1] > 0; });
+        const std::string prompt =
+            next >= 0 ? trFmt("deck.fillSlot", "Fill slot {slot}", {{"slot", std::to_string(next + 1)}})
+                      : trs("deck.selectSlot", "Select a slot to edit");
+        text(ImVec2(at.x, y + 6 * scale), fitted(prompt, 15, side - 214 * scale), 15, palette().muted);
+        if (button("deck-auto", trc("deck.auto", "Auto"), ImVec2(at.x + side - 208 * scale, y), ImVec2(66, 32) * scale,
+                   false, editable && anyOwned))
+            ImGui::OpenPopup("Auto-build deck");
+        itemTooltip(trs("deck.autoTooltip", "Auto-build a 5-card deck from your collection"));
+        if (button("deck-sort", trc("deck.sort", "Sort"), ImVec2(at.x + side - 136 * scale, y), ImVec2(64, 32) * scale,
                    false, editable && anyFilled)) {
             auto hand = collection.deck;
             std::stable_sort(hand.begin(), hand.end(), [&](auto a, auto b) {
@@ -381,11 +387,176 @@ void App::decks(ImVec2 at, ImVec2 size) {
             request({{"action", "deck"}, {"cards", hand}});
         }
         itemTooltip(trs("deck.sortTooltip", "Sort deck from highest to lowest power"));
-        if (button("deck-clear", trc("deck.clear", "Clear"), ImVec2(at.x + side - 76 * scale, y),
-                   ImVec2(76, 32) * scale, false, editable && anyFilled)) {
+        if (button("deck-clear", trc("deck.clear", "Clear"), ImVec2(at.x + side - 66 * scale, y),
+                   ImVec2(66, 32) * scale, false, editable && anyFilled)) {
             soundCue("unslot");
             request({{"action", "deck"}, {"cards", ttcg::Hand{}}});
         }
+        ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(14, 12) * scale);
+        if (ImGui::BeginPopup("Auto-build deck")) {
+            struct Candidate {
+                ttcg::CardID id;
+                int index, power, reverseScore;
+                bool legendary;
+            };
+            std::vector<Candidate> pool;
+            for (int ci = 0; ci < int(collection.cards.size()); ++ci) {
+                const auto& c = collection.cards[ci];
+                const int limit = c.unique ? 1 : 2;
+                int foilLeft = c.owned[1], stdLeft = c.owned[0];
+                const int pwr = cardPower(c);
+                int revScore = 0;
+                for (int s = 0; s < 4; ++s) revScore += ttcg::sideRankCosts[ttcg::reversedRank(c.sides[s])];
+                for (int copy = 0; copy < limit && foilLeft + stdLeft > 0; ++copy) {
+                    const bool useFoil = foilLeft > 0;
+                    if (useFoil)
+                        --foilLeft;
+                    else
+                        --stdLeft;
+                    pool.push_back(
+                        {c.id | (useFoil ? ttcg::foilFlag : 0u), ci, pwr, revScore, c.rarity == "Legendary"});
+                }
+            }
+            const auto applyHand = [&](const ttcg::Hand& hand) {
+                deckSlot = -1;
+                soundCue("slot");
+                request({{"action", "deck"}, {"cards", hand}});
+            };
+            const auto buildCapped = [&](int maxPower, int maxLegs) -> ttcg::Hand {
+                auto sorted = pool;
+                std::stable_sort(sorted.begin(), sorted.end(), [](const auto& a, const auto& b) {
+                    return a.power != b.power ? a.power > b.power : a.id < b.id;
+                });
+                // Keep top candidates across power bands so exact search stays instantaneous.
+                std::vector<Candidate> slim;
+                std::array<int, 301> bucket{};
+                for (const auto& cand : sorted) {
+                    const int b = std::clamp(cand.power, 0, 300);
+                    if (bucket[b] < 5 && slim.size() < 40) {
+                        ++bucket[b];
+                        slim.push_back(cand);
+                    }
+                }
+                // Always include lowest-power cards so a legal budget fit is found if one exists.
+                for (auto it = sorted.rbegin(); it != sorted.rend() && slim.size() < 50; ++it) {
+                    if (std::none_of(slim.begin(), slim.end(),
+                                     [&](const auto& x) { return x.index == it->index && x.id == it->id; }))
+                        slim.push_back(*it);
+                }
+                std::stable_sort(slim.begin(), slim.end(),
+                                 [](const auto& a, const auto& b) { return a.power > b.power; });
+                ttcg::Hand best{};
+                int bestPower = -1;
+                const int n = int(slim.size());
+                std::array<int, 5> cur{};
+                auto dfs = [&](auto&& self, int start, int depth, int sumP, int sumL) -> void {
+                    if (sumP > maxPower || sumL > maxLegs) return;
+                    if (depth == 5) {
+                        if (sumP > bestPower) {
+                            bestPower = sumP;
+                            for (int k = 0; k < 5; ++k) best[k] = slim[cur[k]].id;
+                        }
+                        return;
+                    }
+                    const int need = 5 - depth;
+                    if (start + need > n) return;
+                    int upper = sumP;
+                    for (int k = 0; k < need; ++k) upper += slim[start + k].power;
+                    if (upper <= bestPower) return;
+                    for (int i = start; i <= n - need; ++i) {
+                        cur[depth] = i;
+                        self(self, i + 1, depth + 1, sumP + slim[i].power, sumL + (slim[i].legendary ? 1 : 0));
+                    }
+                };
+                if (n >= 5) dfs(dfs, 0, 0, 0, 0);
+                if (bestPower < 0) {
+                    // Fewer than 5 cards fit the cap: take the lowest-power owned cards.
+                    std::stable_sort(sorted.begin(), sorted.end(), [](const auto& a, const auto& b) {
+                        return a.legendary != b.legendary ? !a.legendary : a.power < b.power;
+                    });
+                    for (int k = 0; k < 5 && k < int(sorted.size()); ++k) best[k] = sorted[k].id;
+                }
+                return best;
+            };
+            const auto buildTopBy = [&](auto scoreFn) -> ttcg::Hand {
+                auto sorted = pool;
+                std::stable_sort(sorted.begin(), sorted.end(), [&](const auto& a, const auto& b) {
+                    const int sa = scoreFn(a), sb = scoreFn(b);
+                    return sa != sb ? sa > sb : a.power > b.power;
+                });
+                ttcg::Hand out{};
+                for (int k = 0; k < 5 && k < int(sorted.size()); ++k) out[k] = sorted[k].id;
+                return out;
+            };
+            if (ImGui::Selectable((trs("deck.auto.maxPower", "Max Power") + "###auto-max").c_str()))
+                applyHand(buildTopBy([](const Candidate& c) { return c.power; }));
+            const auto c0 = ttcg::tournamentDeckCap(0), c1 = ttcg::tournamentDeckCap(1),
+                       c2 = ttcg::tournamentDeckCap(2);
+            if (ImGui::Selectable(
+                    (trFmt("deck.auto.regular", "Regular (max {cap})", {{"cap", std::to_string(c0.power)}}) +
+                     "###auto-reg")
+                        .c_str()))
+                applyHand(buildCapped(c0.power, c0.legendaries));
+            if (ImGui::Selectable(
+                    (trFmt("deck.auto.invitational", "Invitational (max {cap})", {{"cap", std::to_string(c1.power)}}) +
+                     "###auto-inv")
+                        .c_str()))
+                applyHand(buildCapped(c1.power, c1.legendaries));
+            if (ImGui::Selectable(
+                    (trFmt("deck.auto.masters", "Masters (max {cap})", {{"cap", std::to_string(c2.power)}}) +
+                     "###auto-mst")
+                        .c_str()))
+                applyHand(buildCapped(c2.power, c2.legendaries));
+            if (ImGui::Selectable((trs("deck.auto.reverse", "Reverse (low ranks)") + "###auto-rev").c_str()))
+                applyHand(buildTopBy([](const Candidate& c) { return c.reverseScore; }));
+            if (ImGui::Selectable((trs("deck.auto.group", "Best group synergy") + "###auto-grp").c_str())) {
+                int bestG = -1, bestScore = -1;
+                for (unsigned g = 0; g < ttcg::creatureGroups.size(); ++g) {
+                    int count = 0, pwrSum = 0;
+                    auto sorted = pool;
+                    std::stable_sort(sorted.begin(), sorted.end(),
+                                     [](const auto& a, const auto& b) { return a.power > b.power; });
+                    for (const auto& c : sorted)
+                        if ((collection.cards[c.index].groups & (1ull << g)) && count < 5) {
+                            ++count;
+                            pwrSum += c.power;
+                        }
+                    const int score = count * 1000 + pwrSum;
+                    if (count > 0 && score > bestScore) {
+                        bestScore = score;
+                        bestG = int(g);
+                    }
+                }
+                applyHand(buildTopBy([&](const Candidate& c) {
+                    return (bestG >= 0 && (collection.cards[c.index].groups & (1ull << bestG)) ? 10000 : 0) + c.power;
+                }));
+            }
+            if (ImGui::Selectable((trs("deck.auto.affinity", "Best affinity synergy") + "###auto-aff").c_str())) {
+                int bestA = -1, bestScore = -1;
+                for (int a = 0; a < 5; ++a) {
+                    int count = 0, pwrSum = 0;
+                    auto sorted = pool;
+                    std::stable_sort(sorted.begin(), sorted.end(),
+                                     [](const auto& a, const auto& b) { return a.power > b.power; });
+                    for (const auto& c : sorted)
+                        if ((collection.cards[c.index].affinityMask & (1u << a)) && count < 5) {
+                            ++count;
+                            pwrSum += c.power;
+                        }
+                    const int score = count * 1000 + pwrSum;
+                    if (count > 0 && score > bestScore) {
+                        bestScore = score;
+                        bestA = a;
+                    }
+                }
+                applyHand(buildTopBy([&](const Candidate& c) {
+                    return (bestA >= 0 && (collection.cards[c.index].affinityMask & (1u << bestA)) ? 10000 : 0) +
+                           c.power;
+                }));
+            }
+            ImGui::EndPopup();
+        }
+        ImGui::PopStyleVar();
     }
     // What the deck adds up to.
     std::array<int, ttcg::creatureGroups.size()> groups{};

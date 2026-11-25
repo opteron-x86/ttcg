@@ -175,8 +175,25 @@ int main(int argc, char** argv) {
                 s["settings"]["cardFrame"] = 1;
                 app.receive(s.dump());
                 frame();
+                require(has("##nameplate") && has("advanced-frame-toggle") && !has("rank-stroke") &&
+                            !has("##rank-shadow-opacity"),
+                        "Borderless card settings should collapse advanced value-finish controls by default");
+                const auto toggleY = bounds("advanced-frame-toggle").GetCenter().y;
+                for (auto* w : GImGui->Windows)
+                    if (w->Active && std::string_view(w->Name).find("/settings-body_") != std::string_view::npos)
+                        ImGui::SetScrollY(
+                            w, std::clamp(w->Scroll.y + toggleY - w->InnerRect.GetCenter().y, 0.f, w->ScrollMax.y));
+                frame();
+                frame();
+                click("advanced-frame-toggle");
                 require(has("##nameplate") && has("rank-stroke") && has("##rank-shadow-opacity"),
                         "Borderless card settings lost their appearance controls");
+                click("advanced-frame-toggle");
+                for (auto* w : GImGui->Windows)
+                    if (w->Active && std::string_view(w->Name).find("/settings-body_") != std::string_view::npos)
+                        ImGui::SetScrollY(w, 0.f);
+                io.AddMousePosEvent(-FLT_MAX, -FLT_MAX);
+                frame();
                 s["settings"]["cardFrame"] = 2;
                 app.receive(s.dump());
                 frame();

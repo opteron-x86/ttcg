@@ -57,8 +57,7 @@ int main() {
             << R"({"code":"ja","name":"Japanese","nativeName":"日本語","font":"custom.ttf"})";
         std::ofstream(tmp / "TesseraUI/locale/ja/ui.json")
             << R"({"lobby.play":"対戦","deck.powerCap":"上限 {cap} 中 {power} パワー"})";
-        std::ofstream(tmp / "TesseraUI/locale/ja/cards.json")
-            << R"({"murkwater-goblin":"マークウォーター・ゴブリン"})";
+        std::ofstream(tmp / "TesseraUI/locale/ja/cards.json") << R"({"murkwater-goblin":"マークウォーター・ゴブリン"})";
         std::ofstream(tmp / "TesseraUI/locale/ja/rules.json") << R"({"pages":[{"id":"play"}],"trades":[],"demos":{}})";
         std::ofstream(tmp / "TesseraUI/locale/ja/custom.ttf") << "dummy";
 
@@ -84,7 +83,8 @@ int main() {
     // Non-existent key falls back to inline fallback.
     assert(ja.tr("missing.key", "Inline") == "Inline");
     // Reordered placeholders and non-recursive substitution (value containing {cap} is not re-expanded).
-    assert(ja.fmt("deck.powerCap", "{power}/{cap}", {{"power", "{cap}"}, {"cap", "165"}}) == "上限 165 中 {cap} パワー");
+    assert(ja.fmt("deck.powerCap", "{power}/{cap}", {{"power", "{cap}"}, {"cap", "165"}}) ==
+           "上限 165 中 {cap} パワー");
     // Card name override + fallback.
     assert(ja.cardName("murkwater-goblin", "Murkwater Goblin") == "マークウォーター・ゴブリン");
     assert(ja.cardName("frostbite-spider", "Frostbite Spider") == "Frostbite Spider");

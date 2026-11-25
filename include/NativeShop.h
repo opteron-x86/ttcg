@@ -10,7 +10,8 @@ struct ShopContext {
 };
 inline ShopContext shop;
 inline RE::TESObjectREFR* merchantContainer(RE::Actor* actor) {
-    if (!actor || !vendors::albumEligible(actor)) return nullptr;
+    if (!actor || (!vendors::albumEligible(actor) && !ttcg::specialistDealer(persistentID(actor->GetActorBase()))))
+        return nullptr;
     for (auto faction : vendors::factions)
         if (actor->IsInFaction(faction) && faction->vendorData.merchantContainer)
             return faction->vendorData.merchantContainer;

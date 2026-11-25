@@ -87,6 +87,7 @@ void GameApp::shop(ImVec2 at, ImVec2 size) {
         rows.push_back(std::move(r));
     }
     std::sort(rows.begin(), rows.end(), [&](const auto& a, const auto& b) {
+        if (shopTab == 0 && flag(a, "featured") != flag(b, "featured")) return flag(a, "featured");
         const auto& x = collection.cards[number(a, "id") % collection.cards.size()];
         const auto& y = collection.cards[number(b, "id") % collection.cards.size()];
         return x.tier != y.tier                           ? x.tier < y.tier
@@ -128,6 +129,15 @@ void GameApp::shop(ImVec2 at, ImVec2 size) {
                 displayCard(id, pos, ImVec2(w, h),
                             shopSelected == id || (ImGui::IsItemFocused() && ImGui::GetIO().NavVisible), -1,
                             MaterialSlot::gridSlot(material++));
+                if (shopTab == 0 && flag(entry, "featured")) {
+                    const std::string tag = trs("shop.featured", "Featured");
+                    const float tw = font()->CalcTextSizeA(15 * scale, 1e5f, 0, tag.c_str()).x + 14 * scale;
+                    const ImVec2 bp(pos.x + w - tw - 6 * scale, pos.y + 6 * scale);
+                    auto* dl = ImGui::GetWindowDrawList();
+                    dl->AddRectFilled(bp, bp + ImVec2(tw, 22 * scale), IM_COL32(14, 12, 8, 228), 11 * scale);
+                    dl->AddRect(bp, bp + ImVec2(tw, 22 * scale), goldInk(), 11 * scale, 0, std::max(1.2f, scale));
+                    text(bp + ImVec2(tw * .5f, 3 * scale), tag, 15, goldInk(), 0, true);
+                }
                 text(pos + ImVec2(0, h + 9 * scale),
                      trFmt("common.goldAmount", "{amount} gold", {{"amount", std::to_string(number(entry, "price"))}}),
                      18, palette().ink);
