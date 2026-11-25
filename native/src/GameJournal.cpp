@@ -11,15 +11,16 @@ void GameApp::journal(ImVec2 at, ImVec2 size) {
     ImGui::BeginChild("holds", ImVec2(nav, size.y), ImGuiChildFlags_NavFlattened);
     const float navWidth = nav - 20 * scale;
     ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(0, 6 * scale));
-    if (chapter("all", "All holds", ImGui::GetCursorScreenPos(), ImVec2(navWidth, 43 * scale), journalHold == 0)) {
+    if (chapter("all", trs("journal.allHolds", "All holds"), ImGui::GetCursorScreenPos(), ImVec2(navWidth, 43 * scale),
+                journalHold == 0)) {
         journalHold = 0;
         journalPlayer = -1;
         journalQuery[0] = 0;
     }
     for (const auto& hold : regions) {
         int id = number(hold, "id");
-        if (chapter("hold" + std::to_string(id), label(hold, "name"), ImGui::GetCursorScreenPos(),
-                    ImVec2(navWidth, 43 * scale), journalHold == id)) {
+        if (chapter("hold" + std::to_string(id), std::string(locale.hold(label(hold, "name"))),
+                    ImGui::GetCursorScreenPos(), ImVec2(navWidth, 43 * scale), journalHold == id)) {
             journalHold = id;
             journalPlayer = -1;
             journalQuery[0] = 0;
@@ -27,8 +28,9 @@ void GameApp::journal(ImVec2 at, ImVec2 size) {
     }
     const auto& trophies = arrayMember(c, "trophyHolders");
     if (!trophies.empty()) {
-        if (chapter("trophies", "Trophies (" + std::to_string(trophies.size()) + ")", ImGui::GetCursorScreenPos(),
-                    ImVec2(navWidth, 43 * scale), journalHold == 100)) {
+        if (chapter("trophies",
+                    trFmt("journal.trophiesTab", "Trophies ({count})", {{"count", std::to_string(trophies.size())}}),
+                    ImGui::GetCursorScreenPos(), ImVec2(navWidth, 43 * scale), journalHold == 100)) {
             journalHold = 100;
             journalPlayer = -1;
             journalQuery[0] = 0;
@@ -39,9 +41,11 @@ void GameApp::journal(ImVec2 at, ImVec2 size) {
     auto mid = at + ImVec2(nav + gap, 0);
     float width = size.x - nav - gap;
     if (journalHold == 100) {
-        text(mid, "Trophies held by players", 32, palette().accent);
+        text(mid, trs("journal.trophiesHeading", "Trophies held by players"), 32, palette().accent);
         float ty = mid.y + 53 * scale;
-        text(ImVec2(mid.x, ty), "Tournament trophies currently in other players' collections.", 18, palette().muted);
+        text(ImVec2(mid.x, ty),
+             trs("journal.trophiesSub", "Tournament trophies currently in other players' collections."), 18,
+             palette().muted);
         ty += 34 * scale;
         line(ImVec2(mid.x, ty), ImVec2(mid.x + width, ty));
         ty += 16 * scale;
@@ -52,13 +56,18 @@ void GameApp::journal(ImVec2 at, ImVec2 size) {
         for (int idx = 0; idx < int(trophies.size()); ++idx) {
             const auto& t = trophies[idx];
             const auto pos = ImGui::GetCursorScreenPos();
-            const std::string detail =
-                label(t, "holder") + " · " + label(t, "location") + " (" + label(t, "hold") + ")";
-            if (chapter("trophy-" + std::to_string(idx), label(t, "cardName"), pos, ImVec2(rowW, rowH), false, detail,
+            const int cardDisp = number(t, "card", -1);
+            const std::string trophyCardName = cardDisp >= 0 && !collection.cards.empty()
+                                                   ? collection.cards[cardDisp % collection.cards.size()].name
+                                                   : label(t, "cardName");
+            const std::string detail = label(t, "holder") + " · " + label(t, "location") + " (" +
+                                       std::string(locale.hold(label(t, "hold"))) + ")";
+            if (chapter("trophy-" + std::to_string(idx), trophyCardName, pos, ImVec2(rowW, rowH), false, detail,
                         120 * scale))
-                inspectCard(number(t, "card", -1));
+                inspectCard(cardDisp);
             textRight(pos + ImVec2(rowW - 14 * scale, 16 * scale),
-                      "Tier " + std::string(tierNumeral(number(t, "tier"))), 15, rarityInk("Legendary"));
+                      trFmt("card.tierN", "Tier {tier}", {{"tier", tierNumeral(number(t, "tier"))}}), 15,
+                      rarityInk("Legendary"));
         }
         ImGui::PopStyleVar();
         ImGui::EndChild();
@@ -67,12 +76,18 @@ void GameApp::journal(ImVec2 at, ImVec2 size) {
     const Json* chosen = nullptr;
     for (const auto& h : regions)
         if (number(h, "id") == journalHold) chosen = &h;
-    text(mid, chosen ? label(*chosen, "name") : journalHold == 11 ? "Travellers" : "All holds", 32, palette().accent);
+    text(mid,
+         chosen              ? std::string(locale.hold(label(*chosen, "name")))
+         : journalHold == 11 ? trs("hold.travellers", "Travellers")
+                             : trs("journal.allHolds", "All holds"),
+         32, palette().accent);
     float y = mid.y + 53 * scale;
     if (chosen && !flag(*chosen, "travellers") && !flag(*chosen, "unaffiliated")) {
         text(ImVec2(mid.x, y),
-             label(*chosen, "reputationTitle") + " · Wins: " + std::to_string(number(*chosen, "wins")), 21,
-             palette().muted);
+             trFmt("journal.reputationWins", "{title} · Wins: {wins}",
+                   {{"title", std::string(locale.reputation(label(*chosen, "reputationTitle")))},
+                    {"wins", std::to_string(number(*chosen, "wins"))}}),
+             21, palette().muted);
         y += 38 * scale;
         const auto& changes = arrayMember(*chosen, "ruleChanges");
         y += ruleChips(ImVec2(mid.x, y), width, number(*chosen, "rules"), number(*chosen, "trade"), false, true,
@@ -85,12 +100,16 @@ void GameApp::journal(ImVec2 at, ImVec2 size) {
     const float journalClearW = hasJournalQuery ? 34 * scale : 0.f;
     ImGui::SetCursorScreenPos(ImVec2(mid.x, y));
     ImGui::SetNextItemWidth(width - 205 * scale - journalClearW);
-    ImGui::InputTextWithHint("##players", "Find a player", journalQuery, sizeof(journalQuery));
+    ImGui::InputTextWithHint("##players", trc("journal.searchHint", "Find a player"), journalQuery,
+                             sizeof(journalQuery));
     if (hasJournalQuery &&
         button("clear-journal-search", "×", ImVec2(mid.x + width - 235 * scale, y), ImVec2(30, 38) * scale))
         journalQuery[0] = 0;
     ImGui::SetCursorScreenPos(ImVec2(mid.x + width - 190 * scale, y));
-    select("##player-filter", journalFilter, {"All players", "Played", "Unplayed"}, 190 * scale);
+    select("##player-filter", journalFilter,
+           {trs("journal.filter.all", "All players"), trs("journal.filter.played", "Played"),
+            trs("journal.filter.unplayed", "Unplayed")},
+           190 * scale);
     y += 60 * scale;
     std::vector<int> rows;
     const auto& roster = arrayMember(c, "roster");
@@ -101,8 +120,9 @@ void GameApp::journal(ImVec2 at, ImVec2 size) {
             !flag(p, "friendlyOnly") && number(p, "wins") + number(p, "losses") + number(p, "draws") > 0;
         if (journalFilter == 1 && !played || journalFilter == 2 && played) continue;
         if (journalQuery[0] &&
-            lower(label(p, "name") + " " + label(p, "hold") + " " + label(p, "skill")).find(lower(journalQuery)) ==
-                std::string::npos)
+            lower(label(p, "name") + " " + label(p, "hold") + " " + std::string(locale.hold(label(p, "hold"))) + " " +
+                  label(p, "skill") + " " + std::string(locale.skill(label(p, "skill"))))
+                    .find(lower(journalQuery)) == std::string::npos)
             continue;
         rows.push_back(i);
     }
@@ -113,7 +133,9 @@ void GameApp::journal(ImVec2 at, ImVec2 size) {
     const float detailWidth = journalPlayer >= 0 ? 260 * scale : 0,
                 listWidth = width - (detailWidth ? detailWidth + gap : 0);
     textRight(ImVec2(mid.x + width - 12 * scale, y - 7 * scale),
-              std::to_string(rows.size()) + (rows.size() == 1 ? " player" : " players"), 15, palette().muted);
+              rows.size() == 1 ? trs("journal.onePlayer", "1 player")
+                               : trFmt("journal.nPlayers", "{count} players", {{"count", std::to_string(rows.size())}}),
+              15, palette().muted);
     y += 24 * scale;
     ImGui::SetCursorScreenPos(ImVec2(mid.x, y));
     ImGui::BeginChild("players", ImVec2(listWidth, at.y + size.y - y), ImGuiChildFlags_NavFlattened);
@@ -128,20 +150,21 @@ void GameApp::journal(ImVec2 at, ImVec2 size) {
             const auto pos = ImGui::GetCursorScreenPos();
             const bool friendly = flag(p, "friendlyOnly");
             if (chapter("player" + std::to_string(i), label(p, "name"), pos, ImVec2(rowWidth, rowHeight),
-                        journalPlayer == i, label(p, "skill"), 180 * scale))
+                        journalPlayer == i, std::string(locale.skill(label(p, "skill"))), 180 * scale))
                 journalPlayer = i;
-            std::string record = friendly               ? "Practice"
-                                 : !flag(p, "unlocked") ? "Unavailable"
+            std::string record = friendly               ? trs("journal.practice", "Practice")
+                                 : !flag(p, "unlocked") ? trs("deck.unavailable", "Unavailable")
                                  : number(p, "wins") + number(p, "losses") + number(p, "draws")
-                                     ? std::to_string(number(p, "wins")) + " W · " +
-                                           std::to_string(number(p, "losses")) + " L · " +
-                                           std::to_string(number(p, "draws")) + " D"
-                                     : "Not played";
+                                     ? trFmt("record.wld", "{w} W · {l} L · {d} D",
+                                             {{"w", std::to_string(number(p, "wins"))},
+                                              {"l", std::to_string(number(p, "losses"))},
+                                              {"d", std::to_string(number(p, "draws"))}})
+                                     : trs("journal.notPlayed", "Not played");
             text(pos + ImVec2(rowWidth - 180 * scale, 14 * scale), record, 15, palette().muted, 168 * scale);
         }
     if (rows.empty())
-        text(ImGui::GetCursorScreenPos() + ImVec2(listWidth / 2, 48 * scale), "No known players", 21, palette().muted,
-             0, true);
+        text(ImGui::GetCursorScreenPos() + ImVec2(listWidth / 2, 48 * scale),
+             trs("journal.noKnownPlayers", "No known players"), 21, palette().muted, 0, true);
     ImGui::PopStyleVar();
     ImGui::EndChild();
     if (journalPlayer >= 0 && journalPlayer < int(roster.size())) {
@@ -163,29 +186,37 @@ void GameApp::journal(ImVec2 at, ImVec2 size) {
                   games = wins + losses + draws;
         const bool friendly = flag(p, "friendlyOnly");
         std::vector<std::pair<const char*, std::string>> facts{
-            {"Found at", label(p, "location")},
-            {"Hold", flag(p, "traveller") ? "Traveller" : label(p, "hold")},
-            {"Skill", label(p, "skill")},
-            {"Games", friendly              ? "Practice only"
-                      : flag(p, "unlocked") ? "Available"
-                                            : "Not ready"}};
+            {trc("journal.fact.foundAt", "Found at"), label(p, "location")},
+            {trc("journal.fact.hold", "Hold"),
+             flag(p, "traveller") ? trs("journal.traveller", "Traveller") : std::string(locale.hold(label(p, "hold")))},
+            {trc("journal.fact.skill", "Skill"), std::string(locale.skill(label(p, "skill")))},
+            {trc("journal.fact.games", "Games"), friendly              ? trs("journal.practiceOnly", "Practice only")
+                                                 : flag(p, "unlocked") ? trs("journal.available", "Available")
+                                                                       : trs("journal.notReady", "Not ready")}};
         if (!friendly && p.contains("rules")) {
             // What a game with them is played for. M'aiq's rules change with every game.
-            const auto rules = rulesLabel(unsigned(number(p, "rules")));
-            facts.push_back({flag(p, "ownRules") ? "Own rules" : "Rules", flag(p, "traveller") && flag(p, "ownRules")
-                                                                              ? "Different every game"
-                                                                          : rules.empty() ? "Hidden hands"
-                                                                                          : rules});
-            facts.push_back({"Trade", tradeName(number(p, "trade"))});
+            std::string locRules;
+            const unsigned rmask = unsigned(number(p, "rules"));
+            for (auto [bit, rname] : ruleNames)
+                if (rmask & bit) locRules += (locRules.empty() ? "" : ", ") + std::string(locale.ruleName(rname));
+            facts.push_back(
+                {flag(p, "ownRules") ? trc("journal.fact.ownRules", "Own rules") : trc("nav.rules", "Rules"),
+                 flag(p, "traveller") && flag(p, "ownRules") ? trs("journal.differentEveryGame", "Different every game")
+                 : locRules.empty()                          ? trs("journal.hiddenHands", "Hidden hands")
+                                                             : locRules});
+            facts.push_back(
+                {trc("journal.fact.trade", "Trade"), std::string(locale.tradeName(tradeName(number(p, "trade"))))});
             if (number(p, "wager") > 0)
-                facts.push_back({"Wager", "Up to " + std::to_string(number(p, "wager")) + " gold"});
+                facts.push_back({trc("lobby.wager", "Wager"), trFmt("journal.upToGold", "Up to {amount} gold",
+                                                                    {{"amount", std::to_string(number(p, "wager"))}})});
         }
         if (!friendly) {
-            facts.push_back({"Played", std::to_string(games)});
-            facts.push_back({"Won", std::to_string(wins)});
-            facts.push_back({"Lost", std::to_string(losses)});
-            facts.push_back({"Drawn", std::to_string(draws)});
-            if (games) facts.push_back({"Win rate", std::to_string(wins * 100 / games) + "%"});
+            facts.push_back({trc("journal.fact.played", "Played"), std::to_string(games)});
+            facts.push_back({trc("journal.fact.won", "Won"), std::to_string(wins)});
+            facts.push_back({trc("journal.fact.lost", "Lost"), std::to_string(losses)});
+            facts.push_back({trc("journal.fact.drawn", "Drawn"), std::to_string(draws)});
+            if (games)
+                facts.push_back({trc("journal.fact.winRate", "Win rate"), std::to_string(wins * 100 / games) + "%"});
         }
         for (const auto& [name, value] : facts) {
             if (value.empty()) continue;

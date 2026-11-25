@@ -11,8 +11,7 @@
 #endif
 namespace preview {
 GameApp::GameApp(Renderer& r, const Options& options) : App(r, options) {
-    std::ifstream file(options.tesseraRoot / "TesseraUI/rules.json");
-    if (!file || !(file >> reference)) throw std::runtime_error("TesseraUI/rules.json is missing");
+    loadRulesReference();
     interfaceFonts = {nullptr, serif, serif, sans, sans};
     nameFonts = interfaceFonts;
     valueFonts = {nullptr, bold, bold, sans, sans};
@@ -25,17 +24,42 @@ GameApp::GameApp(Renderer& r, const Options& options) : App(r, options) {
         const char* strong[]{"", "georgiab.ttf", "timesbd.ttf", "arialbd.ttf", "verdanab.ttf"};
         for (unsigned i = 1; i < 5; ++i) {
             auto p = fonts / regular[i];
-            if (std::filesystem::is_regular_file(p))
+            if (std::filesystem::is_regular_file(p)) {
                 interfaceFonts[i] = nameFonts[i] = ImGui::GetIO().Fonts->AddFontFromFileTTF(p.string().c_str(), 24);
+                if (interfaceFonts[i]) mergeScriptFallbackFonts();
+            }
             p = fonts / strong[i];
-            if (std::filesystem::is_regular_file(p))
+            if (std::filesystem::is_regular_file(p)) {
                 valueFonts[i] = ImGui::GetIO().Fonts->AddFontFromFileTTF(p.string().c_str(), 24);
+                if (valueFonts[i]) mergeScriptFallbackFonts();
+            }
         }
     }
 #endif
     collection.connected = true;
     collection.ready = false;
     visible.clear();
+}
+void GameApp::loadRulesReference() {
+    const auto rulesPath =
+        locale.rulesPath().empty() ? options.tesseraRoot / "TesseraUI/rules.json" : locale.rulesPath();
+    std::ifstream file(rulesPath);
+    if (!file || !(file >> reference)) {
+        std::ifstream fallback(options.tesseraRoot / "TesseraUI/rules.json");
+        if (!fallback || !(fallback >> reference)) throw std::runtime_error("TesseraUI/rules.json is missing");
+    }
+}
+void GameApp::syncLocale() {
+    const auto& s = member(state, "settings");
+    const std::string req = label(s, "language", "auto");
+    const std::string sky = label(s, "skyrimLanguage", "ENGLISH");
+    if (req == loadedLocaleRequest && sky == loadedSkyrimLanguage) return;
+    loadedLocaleRequest = req;
+    loadedSkyrimLanguage = sky;
+    locale.load(options.tesseraRoot, req, sky);
+    loadRulesReference();
+    applyCardLocalization(collection.cards);
+    filterDirty = true;
 }
 void GameApp::reset() {
     previewOwner = 1;
@@ -103,6 +127,8 @@ void GameApp::receive(std::string_view raw) {
     const Json previousState = changed ? state : Json{};
     state = std::move(next);
     collection = std::move(nextAlbum);
+    syncLocale();
+    applyCardLocalization(collection.cards);
     sourceReady = true;
     pendingCommand = false;
     selected = collection.index(previousID);
@@ -250,7 +276,7 @@ void GameApp::confirmation() {
         }
         ImGui::Dummy(ImVec2(0, 24 * scale));
         auto p = ImGui::GetCursorScreenPos();
-        if (button("cancel", "Cancel", p, ImVec2(160, 40) * scale) || backPressed()) {
+        if (button("cancel", trc("common.cancel", "Cancel"), p, ImVec2(160, 40) * scale) || backPressed()) {
             confirmationTitle.clear();
             ImGui::CloseCurrentPopup();
         }
@@ -343,33 +369,42 @@ float GameApp::factRows(const CardView& c, ImVec2 at, float width, bool draw, bo
         unsigned icons = 0;
     };
     std::vector<Row> rows;
-    rows.push_back({"Rarity", c.rarity + (selectedFoil ? " · Foil" : ""), rarity});
-    if (!compact) rows.push_back({"Tier", tierNumeral(c.tier), palette().ink});
+    rows.push_back({trc("card.fact.rarity", "Rarity"),
+                    std::string(locale.rarity(c.rarity)) + (selectedFoil ? " · " + trs("card.foil", "Foil") : ""),
+                    rarity});
+    if (!compact) rows.push_back({trc("card.fact.tier", "Tier"), tierNumeral(c.tier), palette().ink});
     std::string group;
     for (unsigned i = 0; i < ttcg::creatureGroups.size(); ++i)
-        if (c.groups & (1ull << i)) group += (group.empty() ? "" : ", ") + std::string(ttcg::creatureGroups[i]);
-    if (!group.empty()) rows.push_back({"Group", group, palette().ink});
+        if (c.groups & (1ull << i))
+            group += (group.empty() ? "" : ", ") + std::string(locale.group(ttcg::creatureGroups[i]));
+    if (!group.empty()) rows.push_back({trc("card.fact.group", "Group"), group, palette().ink});
     std::string affinity;
     for (int a = 0; a < 5; ++a)
         if (c.affinityMask & (1u << a))
-            affinity += (affinity.empty() ? "" : ", ") + std::string(ttcg::attributeNames[a]);
-    rows.push_back({"Affinity", affinity.empty() ? "Neutral" : affinity,
+            affinity += (affinity.empty() ? "" : ", ") + std::string(locale.affinity(ttcg::attributeNames[a]));
+    rows.push_back({trc("card.fact.affinity", "Affinity"),
+                    affinity.empty() ? trs("affinity.neutral", "Neutral") : affinity,
                     affinity.empty() ? palette().muted : palette().ink, c.affinityMask});
-    rows.push_back({"Power", std::to_string(cardPower(c)), palette().ink});
-    if (!c.set.empty() && !compact) rows.push_back({"Set", c.set, palette().ink});
+    rows.push_back({trc("card.fact.power", "Power"), std::to_string(cardPower(c)), palette().ink});
+    if (!c.set.empty() && !compact) rows.push_back({trc("card.fact.set", "Set"), c.set, palette().ink});
     if (collection.connected) {
         const int other = c.owned[selectedFoil ? 0 : 1];
         rows.push_back(
-            {"Owned",
+            {trc("card.fact.owned", "Owned"),
              std::to_string(c.owned[selectedFoil ? 1 : 0]) +
-                 (other ? std::string(" · ") + std::to_string(other) + (selectedFoil ? " standard" : " foil") : ""),
+                 (other ? " · " + std::to_string(other) + " " +
+                              (selectedFoil ? trs("card.standardLower", "standard") : trs("card.foilLower", "foil"))
+                        : ""),
              skin().value});
     }
-    if (c.unique) rows.push_back({"Unique", "One per deck", palette().muted});
+    if (c.unique)
+        rows.push_back(
+            {trc("card.fact.unique", "Unique"), trs("card.fact.onePerDeck", "One per deck"), palette().muted});
     if (inspectionModifier && inspecting)
-        rows.push_back({"On this square",
-                        std::string(inspectionModifier > 0 ? "+" : "−") + std::to_string(std::abs(inspectionModifier)) +
-                            " to all sides",
+        rows.push_back({trc("card.fact.onSquare", "On this square"),
+                        trFmt("card.fact.modifierAllSides", "{delta} to all sides",
+                              {{"delta", std::string(inspectionModifier > 0 ? "+" : "−") +
+                                             std::to_string(std::abs(inspectionModifier))}}),
                         palette().accent});
     const float rowHeight = 31 * scale;
     auto* d = ImGui::GetWindowDrawList();
@@ -469,9 +504,34 @@ float GameApp::ruleChips(ImVec2 at, float width, unsigned flags, int trade, bool
             }
         }
     // The trade rule decides which cards change hands, so it is named apart from the rules of play.
-    const auto caption = [](const Chip& chip) {
-        return std::string(chip.change ? (chip.active ? "+ " : "− ") : "") + (chip.trade >= 0 ? "Trade: " : "") +
-               chip.name;
+    const auto rulePageId = [](int bit) -> const char* {
+        switch (bit) {
+            case 1: return "same";
+            case 2: return "plus";
+            case 4: return "reverse";
+            case 16: return "open";
+            case 32: return "affinity";
+            case 64: return "threeopen";
+            case 128: return "legion";
+            case 256: return "decimation";
+            case 512: return "order";
+            case 1024: return "chaos";
+            case 2048: return "fallenace";
+            case 4096: return "suddenDeath";
+            case 8192: return "samewall";
+            case 16384: return "swap";
+            case 32768: return "ascension";
+            case 65536: return "descension";
+            case 131072: return "dominion";
+            default: return "";
+        }
+    };
+    const auto caption = [&](const Chip& chip) {
+        std::string displayName = chip.trade >= 0         ? std::string(locale.tradeName(chip.name))
+                                  : chip.name == "Casual" ? trs("rule.casual", "Casual")
+                                                          : std::string(locale.ruleName(chip.name));
+        return std::string(chip.change ? (chip.active ? "+ " : "− ") : "") +
+               (chip.trade >= 0 ? trs("rule.tradePrefix", "Trade: ") : "") + displayName;
     };
     std::vector<float> widths, rows{0};
     for (const auto& chip : chips) {
@@ -489,14 +549,20 @@ float GameApp::ruleChips(ImVec2 at, float width, unsigned flags, int trade, bool
         const auto& name = chip.name;
         const std::string shown = caption(chip);
         std::string help, chapterID = "trade";
+        const std::string wantID = chip.rule >= 0 ? rulePageId(chip.rule) : "";
         for (const auto& page : reference.at("pages"))
-            if (label(page, "title") == name) {
+            if ((!wantID.empty() && label(page, "id") == wantID) || label(page, "title") == name) {
                 help = label(page, "copy");
                 chapterID = label(page, "id");
+                break;
             }
-        for (const auto& page : reference.at("trades"))
-            if (label(page, "title") == name) help = label(page, "copy");
-        if (name == "Casual") help = "Games with children have no card trades or gold wagers.";
+        const auto& trades = reference.at("trades");
+        if (chip.trade >= 0 && chip.trade < int(trades.size()))
+            help = label(trades[chip.trade], "copy");
+        else
+            for (const auto& page : trades)
+                if (label(page, "title") == name) help = label(page, "copy");
+        if (name == "Casual") help = trs("rule.casualHelp", "Games with children have no card trades or gold wagers.");
         bool hit = false;
         if (explained) {
             // One rule to a row, with the sentence that says what it does.
@@ -546,8 +612,10 @@ float GameApp::ruleChips(ImVec2 at, float width, unsigned flags, int trade, bool
                 line(ImVec2(x + 26 * scale, y + 14 * scale), ImVec2(x + w - 12 * scale, y + 14 * scale), ink);
         }
         if (chip.change)
-            help += (chip.active ? "\n\nProtected from removal until " : "\n\nCannot return until ") +
-                    label(*chip.change, "until") + ".";
+            help += "\n\n" + (chip.active ? trFmt("rule.protectedUntil", "Protected from removal until {date}.",
+                                                  {{"date", label(*chip.change, "until")}})
+                                          : trFmt("rule.cannotReturnUntil", "Cannot return until {date}.",
+                                                  {{"date", label(*chip.change, "until")}}));
         if (!explained && (ImGui::IsItemHovered() || (ImGui::IsItemFocused() && ImGui::GetIO().NavVisible))) {
             ImGui::BeginTooltip();
             textBlock(help, 350 * scale, 18, palette().ink);
@@ -604,16 +672,18 @@ void GameApp::closeView() {
     }
     const auto& c = member(state, "collection");
     if (const auto* e = tournament(number(c, "tournamentID")); e && number(*e, "foilUpgrades") > 0) {
-        confirm("Leave unused foil upgrades?", "They will be lost.", "tournament",
-                "leave " + std::to_string(number(*e, "id")), "Leave");
+        confirm(trs("confirm.leaveFoils.title", "Leave unused foil upgrades?"),
+                trs("confirm.leaveFoils.body", "They will be lost."), "tournament",
+                "leave " + std::to_string(number(*e, "id")), trs("common.leave", "Leave"));
         return;
     }
     if (label(state, "phase") == "match") {
-        confirm("Leave this game?",
-                number(c, "tournamentID") ? "This ends your tournament run."
-                : flag(c, "practice")     ? "End this practice game?"
-                                          : "The game counts as a loss. Its trade rule and wager still apply.",
-                "forfeit", {}, "Leave");
+        confirm(trs("confirm.leaveGame.title", "Leave this game?"),
+                number(c, "tournamentID") ? trs("confirm.leaveGame.tournament", "This ends your tournament run.")
+                : flag(c, "practice")     ? trs("confirm.leaveGame.practice", "End this practice game?")
+                                          : trs("confirm.leaveGame.standard",
+                                                "The game counts as a loss. Its trade rule and wager still apply."),
+                "forfeit", {}, trs("common.leave", "Leave"));
         return;
     }
     if (flag(c, "staked") || flag(c, "paying")) return;
@@ -624,20 +694,20 @@ void GameApp::closeView() {
     send("close");
 }
 GameApp::FooterPrompts GameApp::footerPrompts() const {
-    if (capturing()) return {"Cancel", nullptr, false};
+    if (capturing()) return {trc("common.cancel", "Cancel"), nullptr, false};
     const auto page = label(state, "screen"), phase = label(state, "phase");
     if (page == "album" && phase == "ready")
-        return {flag(state, "matchContext") ? "Back" : "Close",
-                "Select",
+        return {flag(state, "matchContext") ? trc("common.back", "Back") : trc("common.close", "Close"),
+                trc("prompt.select", "Select"),
                 tab == 0 || tab == 1,
                 tab == 1 ? "Enter" : nullptr,
                 "360_X",
-                tab == 1 ? "Add to deck" : nullptr};
-    if (page == "shop") return {"Close", "Select", true};
-    if (page == "lesson") return {"Close", "Select", false};
-    if (phase == "ready") return {"Close", "Select", true};
-    if (phase == "match") return {"Leave", "Play card", true};
-    return {"Close", "Select", false};
+                tab == 1 ? trc("prompt.addToDeck", "Add to deck") : nullptr};
+    if (page == "shop") return {trc("common.close", "Close"), trc("prompt.select", "Select"), true};
+    if (page == "lesson") return {trc("common.close", "Close"), trc("prompt.select", "Select"), false};
+    if (phase == "ready") return {trc("common.close", "Close"), trc("prompt.select", "Select"), true};
+    if (phase == "match") return {trc("common.leave", "Leave"), trc("prompt.playCard", "Play card"), true};
+    return {trc("common.close", "Close"), trc("prompt.select", "Select"), false};
 }
 void GameApp::header(ImVec2 at, ImVec2 size) {
     // A skin titles the window with its own band, or a hairline; closing lives in the prompt bar.
@@ -762,7 +832,13 @@ void GameApp::drawFrame() {
     size.y -= promptBar;
     if (page == "album" && phase == "ready") {
         // The tabs share the title's row, so every page keeps the height a second bar would take.
-        static const char* names[]{"Cards", "Decks", "Journal", "Rules", "Tournaments", "Settings"};
+        static const char* tabIDs[]{"Cards", "Decks", "Journal", "Rules", "Tournaments", "Settings"};
+        const std::string tabNames[]{trs("nav.cards", "Cards"),
+                                     trs("nav.decks", "Decks"),
+                                     trs("nav.journal", "Journal"),
+                                     trs("nav.rules", "Rules"),
+                                     trs("nav.tournaments", "Tournaments"),
+                                     trs("nav.settings", "Settings")};
         const int order[]{0, 1, 2, 4, 3, 5};
         const float k = skinUnit(), band = std::min(108 * k, 50 * scale);
         const float tabHeight = 40 * scale, tabY = frameAt.y + 2 * k + (band - tabHeight) * .5f + titleDrop();
@@ -785,12 +861,24 @@ void GameApp::drawFrame() {
         }
         x += keyPrompt("Q", "360_LB", "", ImVec2(x, tabY + 5 * scale)) + 2 * scale;
         for (int i : order) {
-            std::string name = names[i];
-            if (palette().sans)
-                for (auto& ch : name) ch = char(std::toupper(static_cast<unsigned char>(ch)));
+            std::string name;
+            if (palette().sans) {
+                const char* p = tabNames[i].c_str();
+                const char* end = p + tabNames[i].size();
+                while (p < end) {
+                    unsigned c = 0;
+                    const int used = ImTextCharFromUtf8(&c, p, end);
+                    if (!used) break;
+                    p += used;
+                    char utf8[5]{};
+                    ImTextCharToUtf8(utf8, nameUpper(c));
+                    name += utf8;
+                }
+            } else
+                name = tabNames[i];
             const float w =
                 font()->CalcTextSizeA((palette().sans ? 18 : 24) * scale, 1e5f, 0, name.c_str()).x + 12 * scale;
-            if (sectionTab(names[i], name, ImVec2(x, tabY), ImVec2(w, tabHeight), tab == i)) {
+            if (sectionTab(tabIDs[i], name, ImVec2(x, tabY), ImVec2(w, tabHeight), tab == i)) {
                 tab = i;
                 selectedPack = -1;
             }
@@ -798,26 +886,31 @@ void GameApp::drawFrame() {
         }
         keyPrompt("E", "360_RB", "", ImVec2(x - 6 * scale, tabY + 5 * scale));
         if (flag(state, "matchContext") &&
-            button("return", "Return to game", ImVec2(at.x + width - 215 * scale, tabY + scale),
-                   ImVec2(160, 38) * scale))
+            button("return", trc("nav.returnToGame", "Return to game"),
+                   ImVec2(at.x + width - 215 * scale, tabY + scale), ImVec2(160, 38) * scale))
             send("browse", "lobby");
         const auto& interrupted = member(state, "interruptedMatch");
         if (!interrupted.is_null() && !interrupted.empty()) {
             // The offer and its answers sit together, clear of the page's own totals on the right.
             const bool finished = flag(interrupted, "finished");
-            const auto offer = finished ? "Your game with " + label(interrupted, "opponent") + " has ended."
-                                        : "Resume your game with " + label(interrupted, "opponent") + ".";
+            const auto offer = finished ? trFmt("interrupted.finished", "Your game with {opponent} has ended.",
+                                                {{"opponent", label(interrupted, "opponent")}})
+                                        : trFmt("interrupted.resume", "Resume your game with {opponent}.",
+                                                {{"opponent", label(interrupted, "opponent")}});
             text(body + ImVec2(0, 3 * scale), offer, 18, palette().accent);
             float x = font()->CalcTextSizeA(18 * scale, 1e5f, 0, offer.c_str()).x + 26 * scale;
             if (flag(interrupted, "canResume")) {
-                if (button("resume", finished ? "Collect" : "Resume", body + ImVec2(x, -5 * scale),
-                           ImVec2(105, 35) * scale, true))
+                if (button("resume",
+                           finished ? trc("interrupted.collect", "Collect") : trc("interrupted.resumeBtn", "Resume"),
+                           body + ImVec2(x, -5 * scale), ImVec2(105, 35) * scale, true))
                     send("interrupted", "resume");
                 x += 117 * scale;
             }
-            if (!finished && button("abandon", "Forfeit", body + ImVec2(x, -5 * scale), ImVec2(105, 35) * scale))
-                confirm("Forfeit this game?", "The trade rule and wager still apply.", "interrupted", "forfeit",
-                        "Forfeit");
+            if (!finished && button("abandon", trc("common.forfeit", "Forfeit"), body + ImVec2(x, -5 * scale),
+                                    ImVec2(105, 35) * scale))
+                confirm(trs("confirm.forfeit.title", "Forfeit this game?"),
+                        trs("confirm.forfeit.body", "The trade rule and wager still apply."), "interrupted", "forfeit",
+                        trs("common.forfeit", "Forfeit"));
             body.y += 47 * scale;
             size.y -= 47 * scale;
         }

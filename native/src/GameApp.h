@@ -57,7 +57,10 @@ class GameApp final : public App {
     std::uint64_t confirmSession = 0, confirmRevision = 0;
     ImVec2 frameAt{}, frameSize{};
     std::array<ImFont*, 5> interfaceFonts{}, nameFonts{}, valueFonts{};
+    std::string loadedLocaleRequest, loadedSkyrimLanguage;
     bool sourceReady = false;
+    void loadRulesReference();
+    void syncLocale();
     struct FooterPrompts {
         const char* back = "Close";
         const char* action = "Select";

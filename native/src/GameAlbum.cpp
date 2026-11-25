@@ -15,8 +15,11 @@ void GameApp::nativeFilters(ImVec2 at, float width, bool editing) {
         filterDirty = true;
         refreshFilter();
     }
-    const std::vector<std::string> ownership{"Owned", "Discovered", "Missing", "Extras"},
-        tiers = tierChoices("Tier"), sorts{"Low to high", "High to low", "Name", "Quantity", "Rarity"};
+    const std::vector<std::string> ownership{trs("filter.owned", "Owned"), trs("filter.discovered", "Discovered"),
+                                             trs("filter.missing", "Missing"), trs("filter.extras", "Extras")},
+        tiers = tierChoices(trc("card.fact.tier", "Tier")),
+        sorts{trs("sort.lowToHigh", "Low to high"), trs("sort.highToLow", "High to low"), trs("sort.name", "Name"),
+              trs("sort.quantity", "Quantity"), trs("sort.rarity", "Rarity")};
     // The deck editor only offers cards you own, so it has no ownership choice.
     if (editing) filter.ownership = 0;
     const float ownW = editing ? 0 : choiceWidth(ownership) + 10 * scale, tierW = choiceWidth(tiers),
@@ -26,7 +29,7 @@ void GameApp::nativeFilters(ImVec2 at, float width, bool editing) {
     const float clearW = hasQuery ? 34 * scale : 0.f;
     ImGui::SetCursorScreenPos(at);
     ImGui::SetNextItemWidth(searchW - clearW);
-    ImGui::InputTextWithHint("##search", "Search cards", query, sizeof(query));
+    ImGui::InputTextWithHint("##search", trc("album.searchHint", "Search cards"), query, sizeof(query));
     if (hasQuery && button("clear-search", "×", at + ImVec2(searchW - 30 * scale, 0), ImVec2(30, 38) * scale)) {
         query[0] = 0;
         filterDirty = true;
@@ -42,24 +45,32 @@ void GameApp::nativeFilters(ImVec2 at, float width, bool editing) {
     x += tierW + 10 * scale;
     ImGui::SetCursorScreenPos(at + ImVec2(x, 0));
     select("##sort", filter.sort, sorts, sortW);
-    if (button("filters", "Filters", at + ImVec2(width - 208 * scale, 0), ImVec2(80, 38) * scale))
+    if (button("filters", trc("album.filters", "Filters"), at + ImVec2(width - 208 * scale, 0), ImVec2(80, 38) * scale))
         ImGui::OpenPopup("Card filters");
     ImGui::SetNextWindowSize(ImVec2(370 * scale, 0));
     ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(20, 20) * scale);
     if (ImGui::BeginPopup("Card filters")) {
-        std::vector<std::string> groups{"All groups"};
-        for (auto name : ttcg::creatureGroups) groups.emplace_back(name);
+        std::vector<std::string> groups{trs("filter.allGroups", "All groups")};
+        for (auto name : ttcg::creatureGroups) groups.emplace_back(locale.group(name));
         int group = filter.group + 1;
-        if (combo("##group", "Group", group, groups, 330 * scale)) filter.group = group - 1;
-        combo("##rarity", "Rarity", filter.rarity, {"All rarities", "Common", "Rare", "Epic", "Legendary"},
+        if (combo("##group", trc("card.fact.group", "Group"), group, groups, 330 * scale)) filter.group = group - 1;
+        combo("##rarity", trc("card.fact.rarity", "Rarity"), filter.rarity,
+              {trs("filter.allRarities", "All rarities"), std::string(locale.rarity("Common")),
+               std::string(locale.rarity("Rare")), std::string(locale.rarity("Epic")),
+               std::string(locale.rarity("Legendary"))},
               330 * scale);
-        combo("##finish", "Finish", filter.finish, {"All finishes", "Standard", "Foil"}, 330 * scale);
+        combo("##finish", trc("filter.finish", "Finish"), filter.finish,
+              {trs("filter.allFinishes", "All finishes"), trs("card.standard", "Standard"), trs("card.foil", "Foil")},
+              330 * scale);
         int affinity = filter.affinity + 1;
-        if (combo("##affinity", "Affinity", affinity,
-                  {"All affinities", "Neutral", "Strength", "Intelligence", "Willpower", "Agility", "Endurance"},
+        if (combo("##affinity", trc("card.fact.affinity", "Affinity"), affinity,
+                  {trs("filter.allAffinities", "All affinities"), trs("affinity.neutral", "Neutral"),
+                   std::string(locale.affinity("Strength")), std::string(locale.affinity("Intelligence")),
+                   std::string(locale.affinity("Willpower")), std::string(locale.affinity("Agility")),
+                   std::string(locale.affinity("Endurance"))},
                   330 * scale))
             filter.affinity = affinity - 1;
-        std::vector<std::string> sets{"All sets", "Tessera"}, keys{"", "tessera"};
+        std::vector<std::string> sets{trs("filter.allSets", "All sets"), "Tessera"}, keys{"", "tessera"};
         for (const auto& c : collection.cards)
             if (!c.setKey.empty() && std::find(keys.begin(), keys.end(), c.setKey) == keys.end()) {
                 keys.push_back(c.setKey);
@@ -67,12 +78,14 @@ void GameApp::nativeFilters(ImVec2 at, float width, bool editing) {
             }
         int set = int(std::find(keys.begin(), keys.end(), filter.set) - keys.begin());
         if (set >= int(keys.size())) set = 0;
-        if (combo("##set", "Set", set, sets, 330 * scale)) filter.set = keys[set];
-        const std::vector<std::string> sideVals{"Any", "1+", "2+", "3+", "4+", "5+", "6+", "7+", "8+", "9+", "A"};
-        const char* sideLabels[]{"Min North", "Min East", "Min South", "Min West"};
+        if (combo("##set", trc("card.fact.set", "Set"), set, sets, 330 * scale)) filter.set = keys[set];
+        const std::vector<std::string> sideVals{
+            trs("filter.any", "Any"), "1+", "2+", "3+", "4+", "5+", "6+", "7+", "8+", "9+", "A"};
+        const char* sideLabels[]{trc("filter.minNorth", "Min North"), trc("filter.minEast", "Min East"),
+                                 trc("filter.minSouth", "Min South"), trc("filter.minWest", "Min West")};
         const char* sideIDs[]{"##min-n", "##min-e", "##min-s", "##min-w"};
         for (int s = 0; s < 4; ++s) combo(sideIDs[s], sideLabels[s], filter.minSides[s], sideVals, 330 * scale);
-        if (action("Reset filters")) {
+        if (action(trc("filter.reset", "Reset filters"))) {
             filter = Filter{};
             query[0] = 0;
         }
@@ -84,7 +97,8 @@ void GameApp::nativeFilters(ImVec2 at, float width, bool editing) {
         // Card size, on both the album and the deck editor.
         int& density = editing ? deckDensity : cardDensity;
         const char* ids[]{"view-large", "view-medium", "view-small"};
-        const char* labels[]{"Large cards", "Medium cards", "Small cards"};
+        const char* labels[]{trc("album.viewLarge", "Large cards"), trc("album.viewMedium", "Medium cards"),
+                             trc("album.viewSmall", "Small cards")};
         for (int i = 0; i < 3; ++i) {
             const auto pos = at + ImVec2(width - (118 - i * 40.f) * scale, 3 * scale);
             if (button(ids[i], "", pos, ImVec2(34, 32) * scale, density == i)) density = i;
@@ -111,12 +125,14 @@ void GameApp::nativeFilters(ImVec2 at, float width, bool editing) {
         };
         std::vector<Chip> chips;
         if (filter.group >= 0 && filter.group < int(ttcg::creatureGroups.size()))
-            chips.push_back({std::string(ttcg::creatureGroups[filter.group]), 0});
-        if (filter.rarity > 0 && filter.rarity < 5) chips.push_back({rarities[filter.rarity], 1});
-        if (filter.finish > 0 && filter.finish < 3) chips.push_back({finishes[filter.finish], 2});
-        if (filter.affinity == 0) chips.push_back({"Neutral", 3});
+            chips.push_back({std::string(locale.group(ttcg::creatureGroups[filter.group])), 0});
+        if (filter.rarity > 0 && filter.rarity < 5)
+            chips.push_back({std::string(locale.rarity(rarities[filter.rarity])), 1});
+        if (filter.finish > 0 && filter.finish < 3)
+            chips.push_back({filter.finish == 2 ? trs("card.foil", "Foil") : trs("card.standard", "Standard"), 2});
+        if (filter.affinity == 0) chips.push_back({trs("affinity.neutral", "Neutral"), 3});
         if (filter.affinity > 0 && filter.affinity <= 5)
-            chips.push_back({ttcg::attributeNames[filter.affinity - 1], 3});
+            chips.push_back({std::string(locale.affinity(ttcg::attributeNames[filter.affinity - 1])), 3});
         if (!filter.set.empty()) {
             std::string name = filter.set == "tessera" ? "Tessera" : filter.set;
             for (const auto& c : collection.cards)
@@ -155,11 +171,13 @@ void GameApp::nativeFilters(ImVec2 at, float width, bool editing) {
         }
     }
     const auto countLabel = [&] {
-        std::string total = std::to_string(visible.size()) + " cards";
+        std::string total = trFmt("album.cardCount", "{count} cards", {{"count", std::to_string(visible.size())}});
         if (!editing) {
             int known = 0;
             for (const auto& c : collection.cards) known += c.known[0] || c.known[1];
-            total += " · " + std::to_string(known) + " of " + std::to_string(collection.cards.size()) + " discovered";
+            total +=
+                " · " + trFmt("album.discoveredCount", "{known} of {total} discovered",
+                              {{"known", std::to_string(known)}, {"total", std::to_string(collection.cards.size())}});
         }
         textRight(at + ImVec2(width - 14 * scale, 54 * scale), total, 15, palette().muted);
     };
@@ -190,7 +208,8 @@ void GameApp::nativeFilters(ImVec2 at, float width, bool editing) {
         if (!filter.set.empty() && (c.setKey.empty() ? "tessera" : c.setKey) != filter.set) continue;
         if (query[0]) {
             const auto& raw = state["cards"][id];
-            const auto hay = lower(c.name + " " + c.rarity + " " + join(member(raw, "groups")) + " " +
+            const auto hay = lower(c.name + " " + c.englishName + " " + c.rarity + " " +
+                                   std::string(locale.rarity(c.rarity)) + " " + join(member(raw, "groups")) + " " +
                                    join(member(raw, "subtypes")) + " " + join(member(raw, "affinities")));
             if (hay.find(lower(query)) == std::string::npos) continue;
         }
@@ -224,7 +243,7 @@ void GameApp::nativeAlbum(ImVec2 at, ImVec2 size) {
 }
 void GameApp::nativeDecks(ImVec2 at, ImVec2 size) {
     if (!member(state, "interruptedMatch").is_null()) {
-        text(at, "Finish your current game to edit decks.", 21, palette().muted);
+        text(at, trs("deck.finishCurrentGame", "Finish your current game to edit decks."), 21, palette().muted);
         return;
     }
     decks(at, size);
@@ -267,7 +286,8 @@ void GameApp::drawDetail(ImVec2 at, ImVec2 size) {
         const int held = slot >= 0 ? collection.index(collection.deck[slot]) : -1;
         if (held >= 0 && collection.deck[slot] != id) {
             const auto& other = collection.cards[held];
-            textCaps(ImVec2(at.x + 2 * scale, y + 5 * scale), "Vs slot " + std::to_string(slot + 1), 12.5f,
+            textCaps(ImVec2(at.x + 2 * scale, y + 5 * scale),
+                     trFmt("deck.vsSlot", "Vs slot {slot}", {{"slot", std::to_string(slot + 1)}}), 12.5f,
                      palette().muted, 1.2f);
             const char* arrows[]{"↑", "→", "↓", "←"};
             float x = at.x + size.x - 2 * scale;
@@ -287,14 +307,15 @@ void GameApp::drawDetail(ImVec2 at, ImVec2 size) {
             }
         }
         y += 34 * scale;
-        const auto title = slot < 0                ? std::string("Choose a slot")
-                           : collection.deck[slot] ? "Replace slot " + std::to_string(slot + 1)
-                                                   : "Add to slot " + std::to_string(slot + 1);
+        const auto title = slot < 0 ? trs("deck.chooseSlot", "Choose a slot")
+                           : collection.deck[slot]
+                               ? trFmt("deck.replaceSlot", "Replace slot {slot}", {{"slot", std::to_string(slot + 1)}})
+                               : trFmt("deck.addToSlot", "Add to slot {slot}", {{"slot", std::to_string(slot + 1)}});
         if (button("add", title.c_str(), ImVec2(at.x, y), ImVec2(size.x, 40 * scale), true,
                    slot >= 0 && collection.canUse(id, slot) && !pendingCommand))
             addToDeck(id);
-    } else if (button("deck-card", "Use in deck", ImVec2(at.x, y + 34 * scale), ImVec2(size.x, 40 * scale), false,
-                      collection.writable && c.owned[selectedFoil] > 0)) {
+    } else if (button("deck-card", trc("deck.useInDeck", "Use in deck"), ImVec2(at.x, y + 34 * scale),
+                      ImVec2(size.x, 40 * scale), false, collection.writable && c.owned[selectedFoil] > 0)) {
         tab = 1;
         screen = 3;
         selectedPack = -1;

@@ -8,6 +8,9 @@
 #include <iostream>
 #include <numbers>
 #include <imgui_internal.h>
+#ifdef _WIN32
+#include <windows.h>
+#endif
 
 namespace preview {
 namespace {
@@ -85,6 +88,7 @@ App::App(Renderer& r, const Options& o) : renderer(r), options(o), assets(r, o.t
     io.ConfigFlags |= ImGuiConfigFlags_NavEnableKeyboard | ImGuiConfigFlags_NavEnableGamepad;
     // Navigation.cpp chooses where the focus moves from every item ImGui reports.
     GImGui->TestEngineHookItems = true;
+    locale.load(o.tesseraRoot, "auto", "ENGLISH");
     const auto loadFont = [&](const char* file, float sizeScale = 1.f) {
         const auto path =
             (o.hosted ? o.tesseraRoot / "TesseraUI/fonts" / file : o.previewRoot / "assets/fonts" / file).u8string();
@@ -101,18 +105,58 @@ App::App(Renderer& r, const Options& o) : renderer(r), options(o), assets(r, o.t
         io.Fonts->AddFontFromFileTTF(reinterpret_cast<const char*>(path.c_str()), 24, &config);
     };
     serif = loadFont("LiberationSerif-Regular.ttf");
+    if (serif) mergeScriptFallbackFonts();
     sans = loadFont("LiberationSans-Regular.ttf");
+    if (sans) mergeScriptFallbackFonts();
     bold = loadFont("LiberationSerif-Bold.ttf");
+    if (bold) mergeScriptFallbackFonts();
     // Jost's generous vertical metrics otherwise make it much smaller than
     // Lato or the system fonts at the same nominal control height.
     jost = loadFont("Jost-Regular.ttf", 1.2f);
-    if (jost) symbolFallback();
+    if (jost) {
+        symbolFallback();
+        mergeScriptFallbackFonts();
+    }
     jostBold = loadFont("Jost-Bold.ttf", 1.2f);
+    if (jostBold) mergeScriptFallbackFonts();
     lato = loadFont("Lato-Regular.ttf");
-    if (lato) symbolFallback();
+    if (lato) {
+        symbolFallback();
+        mergeScriptFallbackFonts();
+    }
     if (!serif || !sans || !bold || !jost || !jostBold || !lato) throw std::runtime_error("Tessera fonts are missing");
     selected = findCard("Assembled Sanitizer");
     visible = filter.results();
+}
+void App::mergeScriptFallbackFonts() {
+    auto& io = ImGui::GetIO();
+    const auto merge = [&](const std::filesystem::path& path) {
+        std::error_code ec;
+        if (path.empty() || !std::filesystem::is_regular_file(path, ec)) return false;
+        const auto utf8 = path.u8string();
+        ImFontConfig config;
+        config.MergeMode = true;
+        return io.Fonts->AddFontFromFileTTF(reinterpret_cast<const char*>(utf8.c_str()), 24, &config) != nullptr;
+    };
+    merge(locale.fontPath());
+#ifdef _WIN32
+    wchar_t windows[32768]{};
+    const auto n = GetWindowsDirectoryW(windows, 32768);
+    if (n && n < 32768) {
+        const auto fonts = std::filesystem::path(windows) / "Fonts";
+        merge(fonts / "segoeui.ttf");
+        if (!merge(fonts / "YuGothR.ttc")) merge(fonts / "meiryo.ttc");
+        merge(fonts / "msyh.ttc");
+        merge(fonts / "msjh.ttc");
+        merge(fonts / "malgun.ttf");
+    }
+#endif
+}
+void App::applyCardLocalization(std::vector<CardView>& cards) const {
+    for (auto& c : cards) {
+        if (c.englishName.empty()) c.englishName = c.name;
+        c.name = std::string(locale.cardName(c.key, c.englishName));
+    }
 }
 App::~App() {
     for (auto texture : boardSurfaces)

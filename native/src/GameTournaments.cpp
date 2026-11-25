@@ -8,11 +8,12 @@ void GameApp::tournaments(ImVec2 at, ImVec2 size) {
     const auto& all = arrayMember(data, "events");
     const float nav = AlbumLayout::navigation * scale, gap = AlbumLayout::gap * scale;
     line(at + ImVec2(nav + gap / 2, 0), at + ImVec2(nav + gap / 2, size.y));
-    if (button("available", "Available", at, ImVec2(103, 35) * scale, !history)) {
+    if (button("available", trc("tournament.available", "Available"), at, ImVec2(103, 35) * scale, !history)) {
         history = false;
         eventID = 0;
     }
-    if (button("history", "History", at + ImVec2(111, 0) * scale, ImVec2(85, 35) * scale, history)) {
+    if (button("history", trc("tournament.history", "History"), at + ImVec2(111, 0) * scale, ImVec2(85, 35) * scale,
+               history)) {
         history = true;
         eventID = 0;
     }
@@ -53,8 +54,10 @@ void GameApp::tournaments(ImVec2 at, ImVec2 size) {
     const float width = size.x - nav - gap;
     const auto* current = tournament(eventID);
     if (!current) {
-        text(origin, history ? "No tournament history" : "Speak with an innkeeper to find and enter tournaments.", 21,
-             palette().muted, width);
+        text(origin,
+             history ? trs("tournament.noHistory", "No tournament history")
+                     : trs("tournament.findAtInn", "Speak with an innkeeper to find and enter tournaments."),
+             21, palette().muted, width);
         return;
     }
     const auto& e = *current;
@@ -62,25 +65,30 @@ void GameApp::tournaments(ImVec2 at, ImVec2 size) {
         seenEvents.insert(eventID);
         send("tournament", "seen " + std::to_string(eventID), false);
     }
-    text(origin, label(e, "name") + " · " + label(e, "circuitName"), 32, palette().accent, width - 170 * scale);
+    text(origin, label(e, "name") + " · " + std::string(locale.circuit(label(e, "circuitName"))), 32, palette().accent,
+         width - 170 * scale);
     const auto champion = number(e, "champion");
     text(origin + ImVec2(width - 170 * scale, 14 * scale),
-         champion                ? (champion == 20          ? "Champion"
-                                    : flag(e, "eliminated") ? "Eliminated"
-                                                            : "Complete")
-         : flag(e, "eliminated") ? "Withdrawn"
-         : flag(e, "joined")     ? "In progress"
-                                 : "Open for entry",
+         champion                ? (champion == 20          ? trs("tournament.status.champion", "Champion")
+                                    : flag(e, "eliminated") ? trs("tournament.status.eliminated", "Eliminated")
+                                                            : trs("tournament.status.complete", "Complete"))
+         : flag(e, "eliminated") ? trs("tournament.status.withdrawn", "Withdrawn")
+         : flag(e, "joined")     ? trs("tournament.status.inProgress", "In progress")
+                                 : trs("tournament.status.open", "Open for entry"),
          18, palette().accent, 170 * scale);
     text(origin + ImVec2(0, 44) * scale, label(e, "venue") + " · " + label(e, "host"), 18, palette().muted);
     line(origin + ImVec2(0, 82) * scale, origin + ImVec2(width, 82 * scale));
     ruleChips(origin + ImVec2(0, 91) * scale, width, number(e, "rules"), -1, false, true);
-    text(origin + ImVec2(0, 135) * scale, (champion ? "Ended " : "Closes ") + label(e, "endsLabel"), 15,
-         palette().muted);
+    text(origin + ImVec2(0, 135) * scale,
+         champion ? trFmt("tournament.endedAt", "Ended {date}", {{"date", label(e, "endsLabel")}})
+                  : trFmt("tournament.closesAt", "Closes {date}", {{"date", label(e, "endsLabel")}}),
+         15, palette().muted);
     const float prizes = 205 * scale, boardW = width - prizes - gap, top = 185 * scale,
                 availableH = size.y - top - 90 * scale, colGap = 15 * scale, colW = (boardW - 2 * colGap) / 3;
     for (int col = 0; col < 3; ++col) {
-        const char* title = col == 0 ? "Quarterfinals" : col == 1 ? "Semifinals" : "Final";
+        const char* title = col == 0   ? trc("tournament.round.quarterfinals", "Quarterfinals")
+                            : col == 1 ? trc("tournament.round.semifinals", "Semifinals")
+                                       : trc("tournament.round.final", "Final");
         text(origin + ImVec2(col * (colW + colGap), top - 20 * scale), title, 18, palette().muted);
         const int start = col == 0 ? 8 : col == 1 ? 12 : 14, count = col == 0 ? 4 : col == 1 ? 2 : 1;
         const float section = availableH / count, pairH = std::min(86 * scale, section - 12 * scale);
@@ -118,8 +126,10 @@ void GameApp::tournaments(ImVec2 at, ImVec2 size) {
     }
     const auto prizeAt = origin + ImVec2(width - prizes, top);
     line(prizeAt - ImVec2(gap / 2, 15 * scale), prizeAt + ImVec2(-gap / 2, availableH));
-    textCaps(prizeAt, "Prize", 13.5f, palette().muted, 1.6f);
-    text(prizeAt + ImVec2(0, 26) * scale, std::to_string(number(e, "purse")) + " gold", 26, skin().value);
+    textCaps(prizeAt, trs("tournament.prize", "Prize"), 13.5f, palette().muted, 1.6f);
+    text(prizeAt + ImVec2(0, 26) * scale,
+         trFmt("common.goldAmount", "{amount} gold", {{"amount", std::to_string(number(e, "purse"))}}), 26,
+         skin().value);
     text(prizeAt + ImVec2(0, 62) * scale, label(e, "prize"), 18, palette().ink, prizes);
     if (arrayMember(e, "prizeCards").empty())
         if (const auto pack = assets.pack(1); pack.id) {
@@ -143,7 +153,8 @@ void GameApp::tournaments(ImVec2 at, ImVec2 size) {
         ++pindex;
     }
     if (number(e, "fee") && !flag(e, "joined"))
-        text(prizeAt + ImVec2(0, availableH - 20 * scale), "Entry: " + std::to_string(number(e, "fee")) + " gold", 15,
+        text(prizeAt + ImVec2(0, availableH - 20 * scale),
+             trFmt("tournament.entryFee", "Entry: {amount} gold", {{"amount", std::to_string(number(e, "fee"))}}), 15,
              palette().muted);
     const auto footer = origin + ImVec2(0, size.y - 63 * scale);
     line(footer, footer + ImVec2(width, 0));
@@ -156,46 +167,55 @@ void GameApp::tournaments(ImVec2 at, ImVec2 size) {
     int playable = 0;
     for (const auto& card : collection.cards) playable += std::min(card.unique ? 1 : 2, card.owned[0] + card.owned[1]);
     if (!flag(member(state, "settings"), "gamesEnabled", true))
-        reason = "Turn on Tessera games in Settings to play.";
+        reason = trs("tournament.reason.gamesDisabled", "Turn on Tessera games in Settings to play.");
     else if (hasInterrupted)
-        reason = same ? flag(interrupted, "canResume") ? "" : "Return to " + label(e, "venue") + " to resume."
-                      : "Finish your interrupted game first.";
+        reason = same ? flag(interrupted, "canResume")
+                            ? ""
+                            : trFmt("tournament.reason.returnToResume", "Return to {venue} to resume.",
+                                    {{"venue", label(e, "venue")}})
+                      : trs("tournament.reason.finishInterrupted", "Finish your interrupted game first.");
     else if (registration && flag(data, "activeEntry"))
-        reason = "Finish your current tournament first.";
+        reason = trs("tournament.reason.finishCurrent", "Finish your current tournament first.");
     else if (registration && !flag(e, "canEnter"))
-        reason = "Speak to " + label(e, "host") + " at " + label(e, "venue") + " to enter.";
+        reason = trFmt("tournament.reason.speakToHost", "Speak to {host} at {venue} to enter.",
+                       {{"host", label(e, "host")}, {"venue", label(e, "venue")}});
     else if (!flag(e, "atVenue"))
-        reason = "Return to " + label(e, "venue") + " to play.";
+        reason = trFmt("tournament.reason.returnToPlay", "Return to {venue} to play.", {{"venue", label(e, "venue")}});
     else if (registration && number(c, "gold") < number(e, "fee"))
-        reason = "Not enough gold for entry.";
+        reason = trs("tournament.reason.notEnoughGold", "Not enough gold for entry.");
     else if (registration && playable < 5)
-        reason = "You need five playable cards to enter.";
+        reason = trs("tournament.reason.needFiveCards", "You need five playable cards to enter.");
     text(footer + ImVec2(0, play && !hasInterrupted ? -28 : 23) * scale, reason, 15, palette().muted,
          width - 250 * scale);
     if (play && !hasInterrupted) {
-        if (button("tournament-deck", "Edit deck", footer + ImVec2(0, 20) * scale, ImVec2(110, 36) * scale)) {
+        if (button("tournament-deck", trc("lobby.editDeck", "Edit deck"), footer + ImVec2(0, 20) * scale,
+                   ImVec2(110, 36) * scale)) {
             tab = 1;
             screen = 3;
         }
-        if (button("withdraw", "Withdraw", footer + ImVec2(120, 20) * scale, ImVec2(110, 36) * scale))
-            confirm("Withdraw from tournament?",
-                    number(e, "fee") ? "Your entry fee will not be refunded." : "This ends your tournament run.",
-                    "tournament", "withdraw " + std::to_string(eventID), "Withdraw");
+        if (button("withdraw", trc("tournament.withdraw", "Withdraw"), footer + ImVec2(120, 20) * scale,
+                   ImVec2(110, 36) * scale))
+            confirm(trs("confirm.withdraw.title", "Withdraw from tournament?"),
+                    number(e, "fee") ? trs("confirm.withdraw.noRefund", "Your entry fee will not be refunded.")
+                                     : trs("confirm.leaveGame.tournament", "This ends your tournament run."),
+                    "tournament", "withdraw " + std::to_string(eventID), trs("tournament.withdraw", "Withdraw"));
     }
     if (registration || play || same) {
-        const auto action = same           ? flag(interrupted, "finished") ? "Collect rewards" : "Resume game"
-                            : registration ? "Enter tournament"
-                            : number(e, "round") == 1 ? "Play quarterfinal"
-                            : number(e, "round") == 2 ? "Play semifinal"
-                                                      : "Play final";
+        const char* action = same ? flag(interrupted, "finished") ? trc("tournament.collectRewards", "Collect rewards")
+                                                                  : trc("tournament.resumeGame", "Resume game")
+                             : registration            ? trc("tournament.enter", "Enter tournament")
+                             : number(e, "round") == 1 ? trc("tournament.playQuarterfinal", "Play quarterfinal")
+                             : number(e, "round") == 2 ? trc("tournament.playSemifinal", "Play semifinal")
+                                                       : trc("tournament.playFinal", "Play final");
         if (button("tournament-action", action, footer + ImVec2(width - 215 * scale, 17 * scale),
                    ImVec2(215, 40) * scale, true, reason.empty() && !pendingCommand)) {
             if (same)
                 send("interrupted", "resume");
             else if (registration)
-                confirm(number(e, "fee") ? "Enter for " + std::to_string(number(e, "fee")) + " gold?"
-                                         : "Enter tournament?",
-                        "", "tournament", "enter " + std::to_string(eventID), "Enter");
+                confirm(number(e, "fee") ? trFmt("confirm.enterFee", "Enter for {amount} gold?",
+                                                 {{"amount", std::to_string(number(e, "fee"))}})
+                                         : trs("confirm.enterFree", "Enter tournament?"),
+                        "", "tournament", "enter " + std::to_string(eventID), trs("tournament.enterBtn", "Enter"));
             else
                 send("tournament", "round " + std::to_string(eventID));
         }
@@ -454,13 +474,26 @@ void GameApp::resultModal() {
     }
     const int wager = number(c, "wager");
     std::string settlement;
-    const auto cards = [](int n) { return std::to_string(n) + (n == 1 ? " card" : " cards"); };
-    if (won) settlement = "You won " + cards(won);
-    if (lost) settlement = settlement.empty() ? "You lost " + cards(lost) : settlement + " and lost " + cards(lost);
-    if (wager && outcome >= 0)
-        settlement += (settlement.empty() ? std::string(outcome == 0 ? "You won " : "You lost ")
-                                          : std::string(outcome == 0 ? " and won " : " and lost ")) +
-                      std::to_string(wager) + " gold";
+    const auto cards = [&](int n) {
+        return n == 1 ? trs("result.oneCard", "1 card")
+                      : trFmt("result.nCards", "{count} cards", {{"count", std::to_string(n)}});
+    };
+    if (won && lost)
+        settlement = trFmt("result.wonAndLostCards", "You won {won} and lost {lost}",
+                           {{"won", cards(won)}, {"lost", cards(lost)}});
+    else if (won)
+        settlement = trFmt("result.wonCards", "You won {cards}", {{"cards", cards(won)}});
+    else if (lost)
+        settlement = trFmt("result.lostCards", "You lost {cards}", {{"cards", cards(lost)}});
+    if (wager && outcome >= 0) {
+        const std::string goldText = trFmt("common.goldAmount", "{amount} gold", {{"amount", std::to_string(wager)}});
+        if (settlement.empty())
+            settlement = outcome == 0 ? trFmt("result.wonGold", "You won {gold}", {{"gold", goldText}})
+                                      : trFmt("result.lostGold", "You lost {gold}", {{"gold", goldText}});
+        else
+            settlement += outcome == 0 ? trFmt("result.andWonGold", " and won {gold}", {{"gold", goldText}})
+                                       : trFmt("result.andLostGold", " and lost {gold}", {{"gold", goldText}});
+    }
     if (!settlement.empty()) settlement += ".";
     // The cards that changed hands are shown, not just counted.
     std::vector<int> wonCards, lostCards;
@@ -493,7 +526,9 @@ void GameApp::resultModal() {
         if (done) {
             float y = origin.y + 4 * scale;
             const float middle = panel.x + extent.x / 2;
-            const char* heading = outcome < 0 ? "Draw" : outcome == 0 ? "Victory" : "Defeat";
+            const char* heading = outcome < 0    ? trc("match.draw", "Draw")
+                                  : outcome == 0 ? trc("result.victory", "Victory")
+                                                 : trc("result.defeat", "Defeat");
             const ImU32 tone = outcome == 0 ? goldInk() : outcome < 0 ? palette().ink : skin().notice;
             {
                 const float half = capsWidth(heading, 32, 5) * .5f + 26 * scale,
@@ -536,8 +571,8 @@ void GameApp::resultModal() {
                 }
                 rowY += prizeH + prizeRowPad;
             };
-            prizes(wonCards, "Won", 0);
-            prizes(lostCards, "Lost", 1);
+            prizes(wonCards, trc("result.won", "Won"), 0);
+            prizes(lostCards, trc("result.lost", "Lost"), 1);
             y += summaryHeight;
             if (!reason.empty()) {
                 text(ImVec2(panel.x + extent.x / 2, y), reason, 18, palette().muted, width, true);
@@ -545,7 +580,7 @@ void GameApp::resultModal() {
             }
             if (event) {
                 text(ImVec2(panel.x + extent.x / 2, y), label(*event, "name"), 18, palette().accent, width, true);
-                if (button("tournament-notice", "View tournament",
+                if (button("tournament-notice", trc("tournament.view", "View tournament"),
                            ImVec2(panel.x + extent.x / 2 - 95 * scale, y + 28 * scale), ImVec2(190, 36) * scale)) {
                     eventID = number(*event, "id");
                     send("tournament", "board");
@@ -555,23 +590,27 @@ void GameApp::resultModal() {
             }
             const float total = (can ? 340 : 150) * scale;
             const auto buttons = ImVec2(panel.x + (extent.x - total) / 2, panel.y + extent.y - 80 * scale);
-            if (can && button("rematch", "Play again", buttons, ImVec2(172, 42) * scale, true, !pendingCommand)) {
+            if (can && button("rematch", trc("result.playAgain", "Play again"), buttons, ImVec2(172, 42) * scale, true,
+                              !pendingCommand)) {
                 send("prepare");
                 ImGui::CloseCurrentPopup();
             }
-            if (button("leave", "Leave", buttons + ImVec2(can ? 190 * scale : 0, 0), ImVec2(150, 42) * scale, !can) ||
+            if (button("leave", trc("common.leave", "Leave"), buttons + ImVec2(can ? 190 * scale : 0, 0),
+                       ImVec2(150, 42) * scale, !can) ||
                 backPressed()) {
                 send("close");
                 ImGui::CloseCurrentPopup();
             }
         } else {
-            std::string title = choice         ? required == 1 ? "Choose a card"
-                                                               : "Choose " + std::to_string(required) + " cards · " +
-                                                                     std::to_string(std::popcount(claimMask)) + "/" +
-                                                                     std::to_string(required)
-                                : outcome < 0  ? "Draw"
-                                : outcome == 0 ? "You Win!"
-                                               : label(state, "opponent") + "’s choice";
+            std::string title =
+                choice ? (required == 1 ? trs("trade.chooseOne", "Choose a card")
+                                        : trFmt("trade.chooseMany", "Choose {required} cards · {selected}/{required}",
+                                                {{"required", std::to_string(required)},
+                                                 {"selected", std::to_string(std::popcount(claimMask))}}))
+                : outcome < 0 ? trs("match.draw", "Draw")
+                : outcome == 0
+                    ? trs("match.youWin", "You Win!")
+                    : trFmt("trade.opponentChoice", "{opponent}’s choice", {{"opponent", label(state, "opponent")}});
             text(origin + ImVec2(width / 2, 0), title, 26, palette().ink, width, true);
             const float gap = 16 * scale, w = 160 * scale, h = w / .75f;
             std::array<ImVec2, 10> positions{};
@@ -579,7 +618,8 @@ void GameApp::resultModal() {
             const bool selectable = trade.phase == TradeView::Selecting && !pendingCommand;
             for (int player = 0; player < 2; ++player) {
                 const float y = origin.y + (64 + (1 - player) * 268) * scale;
-                text(ImVec2(left, y), player ? label(state, "opponent") : "You", 21, palette().muted);
+                text(ImVec2(left, y), player ? label(state, "opponent") : trs("common.you", "You"), 21,
+                     palette().muted);
                 for (int slot = 0; slot < 5; ++slot) {
                     const int index = player * 5 + slot, id = hands.is_array() ? itemNumber(hands[player], slot) : -1;
                     if (id < 0) continue;
@@ -615,8 +655,10 @@ void GameApp::resultModal() {
             const int wager = number(c, "wager");
             if (wager)
                 text(footer + ImVec2(0, 5 * scale),
-                     (outcome < 0 ? std::to_string(wager) + " gold returned"
-                                  : std::string(outcome == 0 ? "+" : "−") + std::to_string(wager) + " gold"),
+                     outcome < 0
+                         ? trFmt("trade.goldReturned", "{amount} gold returned", {{"amount", std::to_string(wager)}})
+                         : std::string(outcome == 0 ? "+" : "−") +
+                               trFmt("common.goldAmount", "{amount} gold", {{"amount", std::to_string(wager)}}),
                      26, outcome == 1 ? lossInk() : palette().accent);
             if (!label(c, "notice").empty())
                 text(footer + ImVec2(250 * scale, 8 * scale), label(c, "notice"), 15, palette().muted,
@@ -624,18 +666,22 @@ void GameApp::resultModal() {
             else {
                 // The dialog covers the window's own prompts, so it shows the ones that apply here.
                 float x = footer.x + 250 * scale;
-                x += keyPrompt("Mouse1", "360_A", "Select", ImVec2(x, footer.y + 5 * scale)) + 26 * scale;
-                x += keyPrompt("Mouse2", "360_Y", "Inspect", ImVec2(x, footer.y + 5 * scale)) + 26 * scale;
+                x += keyPrompt("Mouse1", "360_A", trc("prompt.select", "Select"), ImVec2(x, footer.y + 5 * scale)) +
+                     26 * scale;
+                x += keyPrompt("Mouse2", "360_Y", trc("prompt.inspect", "Inspect"), ImVec2(x, footer.y + 5 * scale)) +
+                     26 * scale;
                 if (choice)
-                    text(ImVec2(x, footer.y + 11 * scale), "Choose your winnings to go on.", 15, palette().muted);
+                    text(ImVec2(x, footer.y + 11 * scale),
+                         trs("trade.chooseWinningsHint", "Choose your winnings to go on."), 15, palette().muted);
             }
-            if (button("trade-inspect", "Inspect", footer + ImVec2(width - 302 * scale, 0), ImVec2(126, 40) * scale)) {
+            if (button("trade-inspect", trc("prompt.inspect", "Inspect"), footer + ImVec2(width - 302 * scale, 0),
+                       ImVec2(126, 40) * scale)) {
                 const int index = trade.inspected;
                 inspectCard(itemNumber(hands[index / 5], index % 5));
             }
             if (choice || paying)
-                if (button("take-cards", paying ? "Retry" : "Confirm", footer + ImVec2(width - 150 * scale, 0),
-                           ImVec2(150, 40) * scale, true,
+                if (button("take-cards", paying ? trc("common.retry", "Retry") : trc("common.confirm", "Confirm"),
+                           footer + ImVec2(width - 150 * scale, 0), ImVec2(150, 40) * scale, true,
                            paying || selectable && std::popcount(claimMask) == required)) {
                     if (paying)
                         send("payout");
@@ -644,8 +690,8 @@ void GameApp::resultModal() {
                 }
             // Cards taken by a rule or by the opponent stay up until the player has seen them.
             if (trade.phase == TradeView::Reviewing && settled && !trade.chose && transfers > 0)
-                if (button("trade-continue", "Continue", footer + ImVec2(width - 150 * scale, 0),
-                           ImVec2(150, 40) * scale, true))
+                if (button("trade-continue", trc("common.continue", "Continue"),
+                           footer + ImVec2(width - 150 * scale, 0), ImVec2(150, 40) * scale, true))
                     trade.acknowledged = true;
             // Render the gathering flights above the panel, at full colour.
             d->PushClipRect(frameAt, frameAt + frameSize, false);

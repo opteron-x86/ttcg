@@ -96,9 +96,10 @@ void command(const char* raw) {
         }
         if (key == "residents" || key == "vanilla-voices") {
             if (active || thinking || settling) return;
-            interfaceNotice = campaign::interfaceSettings.set(key, value, persistInterfaceSetting)
-                                  ? ""
-                                  : "Couldn't save this setting.";
+            interfaceNotice =
+                campaign::interfaceSettings.set(key, value, persistInterfaceSetting)
+                    ? ""
+                    : std::string(backendLocale.tr("notice.saveSettingFailed", "Couldn't save this setting."));
             campaign::registerNearbyNpcs();
             campaign::syncProgression();
             publish();
@@ -195,6 +196,24 @@ void command(const char* raw) {
         publish();
         return;
     }
+    if (verb == "language") {
+        std::string requested;
+        if (active || thinking || settling || screen == "lesson" || !bindingCapture.empty() || !(input >> requested) ||
+            (input >> extra))
+            return;
+        const auto normalized = ttcg::normalizeLocaleCode(requested);
+        const std::wstring wide(normalized.begin(), normalized.end());
+        if (!WritePrivateProfileStringW(L"Interface", L"Language", wide.c_str(), settingsPath.c_str())) {
+            interfaceNotice = backendLocale.tr("notice.saveSettingFailed", "Couldn't save this setting.");
+            publish();
+            return;
+        }
+        languagePreference = normalized;
+        reloadBackendLocale();
+        interfaceNotice.clear();
+        publish();
+        return;
+    }
     if (verb == "settings") {
         std::string key;
         int value = -1;
@@ -204,30 +223,33 @@ void command(const char* raw) {
         const auto option = std::find_if(pauseOptions.begin(), pauseOptions.end(),
                                          [&](const auto& entry) { return entry.command == key; });
         if (key == "rank-finish-reset" && value == 0) {
-            interfaceNotice = campaign::interfaceSettings.resetRankFinish(persistInterfaceSetting)
-                                  ? ""
-                                  : "Couldn't save every setting.";
+            interfaceNotice =
+                campaign::interfaceSettings.resetRankFinish(persistInterfaceSetting)
+                    ? ""
+                    : std::string(backendLocale.tr("notice.saveEverySettingFailed", "Couldn't save every setting."));
             publish();
             return;
         }
         if (key == "match-appearance-reset" && value == 0) {
-            interfaceNotice = campaign::interfaceSettings.resetMatchAppearance(persistInterfaceSetting)
-                                  ? ""
-                                  : "Couldn't save every setting.";
+            interfaceNotice =
+                campaign::interfaceSettings.resetMatchAppearance(persistInterfaceSetting)
+                    ? ""
+                    : std::string(backendLocale.tr("notice.saveEverySettingFailed", "Couldn't save every setting."));
             publish();
             return;
         }
         if (ttcg::InterfaceSettings::find(key)) {
-            interfaceNotice = campaign::interfaceSettings.set(key, value, persistInterfaceSetting)
-                                  ? ""
-                                  : "Couldn't save this setting.";
+            interfaceNotice =
+                campaign::interfaceSettings.set(key, value, persistInterfaceSetting)
+                    ? ""
+                    : std::string(backendLocale.tr("notice.saveSettingFailed", "Couldn't save this setting."));
             if (key == "music-volume") applyMusicVolume();
             publish();
             return;
         }
         if (option == pauseOptions.end() || (value != 0 && value != 1)) return;
         if (!WritePrivateProfileStringW(L"Interface", option->iniKey, value ? L"1" : L"0", settingsPath.c_str())) {
-            interfaceNotice = "Couldn't save this setting.";
+            interfaceNotice = backendLocale.tr("notice.saveSettingFailed", "Couldn't save this setting.");
             publish();
             return;
         }
@@ -242,7 +264,8 @@ void command(const char* raw) {
         const bool added = actor && eligible(actor.get()) && campaign::canEnrollNpc(actor.get()) &&
                            campaign::registerNpcActor(actor.get(), true);
         interfaceNotice =
-            added ? std::string(actor->GetName()) + " now plays Tessera." : campaign::npcInspector(actor.get());
+            added ? backendLocale.fmt("notice.npcNowPlays", "{name} now plays Tessera.", {{"name", actor->GetName()}})
+                  : campaign::npcInspector(actor.get());
         campaign::syncProgression();
         publish();
         return;

@@ -71,6 +71,11 @@ std::string json(RE::Actor* actor, bool, bool conceal) {
         if (i) out += ',';
         out += std::to_string(ttcg::displayIndex(revealed[i]));
     }
+    const auto liveNpcName = [](std::uint32_t base, const char* fallback) -> std::string {
+        if (auto* npc = resolveID<RE::TESNPC>(base); npc && npc->GetName() && npc->GetName()[0] != '\0')
+            return npc->GetName();
+        return fallback ? fallback : "";
+    };
     out += "],\"roster\":[";
     bool first = true;
     for (std::size_t i = 0; i < ttcg::opponents.size(); ++i) {
@@ -81,8 +86,8 @@ std::string json(RE::Actor* actor, bool, bool conceal) {
         const auto& r = ttcg::progress(saved, i).competitive;
         out += std::format(
             "{{\"name\":{},\"location\":{},\"skill\":{},\"wins\":{},\"losses\":{},\"draws\":{},\"unlocked\":{}}}",
-            ttcg::quote(p.name), ttcg::quote(p.location), ttcg::quote(p.skillName), r.wins, r.losses, r.draws,
-            unlocked(i) ? "true" : "false");
+            ttcg::quote(liveNpcName(p.base, p.name)), ttcg::quote(p.location), ttcg::quote(p.skillName), r.wins,
+            r.losses, r.draws, unlocked(i) ? "true" : "false");
         out.pop_back();
         out += ",\"holdID\":" +
                std::to_string(p.traveller ? 11
@@ -136,12 +141,18 @@ std::string json(RE::Actor* actor, bool, bool conceal) {
                        ttcg::quote(ttcg::reputationObjective(saved, displayHold)));
 
     out.pop_back();
-    out += ",\"playUnavailableReason\":" +
-           ttcg::quote(playReason.empty() && !ready ? (p && p->traveller && !ttcg::encounterReady(saved, i, gameHour())
-                                                           ? (ttcg::isMaiq(*p) ? "M'aiq has played enough for now."
-                                                                               : "They have played enough for now.")
-                                                           : "They are unavailable for another game.")
-                                                    : playReason);
+    out +=
+        ",\"playUnavailableReason\":" +
+        ttcg::quote(playReason.empty() && !ready
+                        ? (p && p->traveller && !ttcg::encounterReady(saved, i, gameHour())
+                               ? std::string(ttcg::isMaiq(*p)
+                                                 ? tessera_plugin::backendLocale.tr("notice.maiqPlayedEnough",
+                                                                                    "M'aiq has played enough for now.")
+                                                 : tessera_plugin::backendLocale.tr("notice.travellerPlayedEnough",
+                                                                                    "They have played enough for now."))
+                               : std::string(tessera_plugin::backendLocale.tr(
+                                     "notice.unavailableAnotherGame", "They are unavailable for another game.")))
+                        : playReason);
     if (event) {
         const auto cap = ttcg::tournamentDeckCap(event->circuit);
         out +=
@@ -150,7 +161,7 @@ std::string json(RE::Actor* actor, bool, bool conceal) {
         out += ",\"deckViolation\":" + ttcg::quote(ttcg::tournamentDeckViolation(visibleDeck, event->circuit));
     } else
         out += ",\"tournamentCap\":null,\"deckViolation\":\"\"";
-    out += ",\"trophyHolders\":" + ttcg::trophyHoldersJson(saved);
+    out += ",\"trophyHolders\":" + ttcg::trophyHoldersJson(saved, liveNpcName);
     out += ",\"fixedWager\":" + std::to_string(fixedWager());
     out += ",\"firstMove\":" + std::to_string(actor ? firstMove : -1);
     const auto cultureHold = actorHold(actor), hour = gameHour();

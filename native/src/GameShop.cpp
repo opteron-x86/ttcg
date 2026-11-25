@@ -3,11 +3,16 @@ namespace preview {
 void GameApp::shop(ImVec2 at, ImVec2 size) {
     const auto& s = member(state, "shop");
     text(at, label(s, "name"), 32, palette().accent);
-    if (flag(s, "specialist")) text(at + ImVec2(0, 44) * scale, "Specialist card dealer", 18, palette().muted);
-    text(at + ImVec2(size.x - 360 * scale, 3 * scale), std::to_string(number(s, "gold")) + " gold", 21, palette().ink);
+    if (flag(s, "specialist"))
+        text(at + ImVec2(0, 44) * scale, trs("shop.specialist", "Specialist card dealer"), 18, palette().muted);
+    text(at + ImVec2(size.x - 360 * scale, 3 * scale),
+         trFmt("common.goldAmount", "{amount} gold", {{"amount", std::to_string(number(s, "gold"))}}), 21,
+         palette().ink);
     text(at + ImVec2(size.x - 360 * scale, 35 * scale),
-         "Merchant: " + std::to_string(number(s, "merchantGold")) + " gold", 18, palette().muted);
-    const char* tabs[]{"Buy", "Sell", "Buy back"};
+         trFmt("shop.merchantGold", "Merchant: {amount} gold", {{"amount", std::to_string(number(s, "merchantGold"))}}),
+         18, palette().muted);
+    const char* tabIDs[]{"Buy", "Sell", "Buy back"};
+    const std::string tabNames[]{trs("shop.buy", "Buy"), trs("shop.sell", "Sell"), trs("shop.buyBack", "Buy back")};
     // Bumpers, or Q and E, step through the three lists, as they do through the album's tabs.
     if (!popupBeforeFrame && !ImGui::GetIO().WantTextInput && !inspecting &&
         !ImGui::IsPopupOpen(nullptr, ImGuiPopupFlags_AnyPopupId | ImGuiPopupFlags_AnyPopupLevel)) {
@@ -21,7 +26,7 @@ void GameApp::shop(ImVec2 at, ImVec2 size) {
         }
     }
     for (int i = 0; i < 3; ++i)
-        if (chapter(tabs[i], tabs[i], at + ImVec2(i * 120 * scale, 78 * scale), ImVec2(108, 42) * scale,
+        if (chapter(tabIDs[i], tabNames[i], at + ImVec2(i * 120 * scale, 78 * scale), ImVec2(108, 42) * scale,
                     shopTab == i)) {
             shopTab = i;
             shopSelected = -1;
@@ -29,15 +34,19 @@ void GameApp::shop(ImVec2 at, ImVec2 size) {
         }
     auto top = at + ImVec2(0, 144) * scale;
     const float right = AlbumLayout::preview * scale, gap = AlbumLayout::gap * scale, width = size.x - right - gap;
-    const std::vector<std::string> tiers = tierChoices("All tiers"),
-                                   rarities{"All rarities", "Common", "Rare", "Epic", "Legendary"};
+    const std::vector<std::string> tiers = tierChoices(trc("shop.allTiers", "All tiers")),
+                                   rarityKeys{"", "Common", "Rare", "Epic", "Legendary"},
+                                   rarities{trs("filter.allRarities", "All rarities"),
+                                            std::string(locale.rarity("Common")), std::string(locale.rarity("Rare")),
+                                            std::string(locale.rarity("Epic")),
+                                            std::string(locale.rarity("Legendary"))};
     const float tierWidth = choiceWidth(tiers), rarityWidth = choiceWidth(rarities),
                 filterX = width - tierWidth - rarityWidth - 12 * scale;
     const bool hasShopQuery = shopQuery[0] != 0;
     const float shopClearW = hasShopQuery ? 34 * scale : 0.f;
     ImGui::SetCursorScreenPos(top);
     ImGui::SetNextItemWidth(filterX - 18 * scale - shopClearW);
-    ImGui::InputTextWithHint("##shop-search", "Search cards", shopQuery, sizeof(shopQuery));
+    ImGui::InputTextWithHint("##shop-search", trc("album.searchHint", "Search cards"), shopQuery, sizeof(shopQuery));
     if (hasShopQuery && button("clear-shop-search", "×", top + ImVec2(filterX - 48 * scale, 0), ImVec2(30, 38) * scale))
         shopQuery[0] = 0;
     ImGui::SetCursorScreenPos(top + ImVec2(filterX, 0));
@@ -47,10 +56,11 @@ void GameApp::shop(ImVec2 at, ImVec2 size) {
     top.y += 53 * scale;
     if (shopTab == 1) {
         ImGui::SetCursorScreenPos(top);
-        select("##inventory", shopSurplus, {"All cards", "Surplus cards"}, 180 * scale);
+        select("##inventory", shopSurplus,
+               {trs("shop.allCards", "All cards"), trs("shop.surplusCards", "Surplus cards")}, 180 * scale);
         if (shopSurplus)
-            text(top + ImVec2(200, 8) * scale, "Keeps two standard copies of each card.", 15, palette().muted,
-                 width - 200 * scale);
+            text(top + ImVec2(200, 8) * scale, trs("shop.surplusHint", "Keeps two standard copies of each card."), 15,
+                 palette().muted, width - 200 * scale);
         top.y += 53 * scale;
     }
     std::vector<Json> rows;
@@ -66,11 +76,12 @@ void GameApp::shop(ImVec2 at, ImVec2 size) {
             r["price"] = number(row, "salePrice");
         }
         if (number(r, "count") <= 0 || shopTier && card.tier != shopTier ||
-            shopRarity && card.rarity != rarities[shopRarity])
+            shopRarity && card.rarity != rarityKeys[shopRarity])
             continue;
         if (shopQuery[0] &&
-            lower(card.name + " " + join(member(state["cards"][id], "groups")) + " " +
-                  join(member(state["cards"][id], "affinities")) + (id >= int(collection.cards.size()) ? " foil" : ""))
+            lower(card.name + " " + card.englishName + " " + join(member(state["cards"][id], "groups")) + " " +
+                  join(member(state["cards"][id], "affinities")) +
+                  (id >= int(collection.cards.size()) ? " foil " + trs("card.foil", "Foil") : ""))
                     .find(lower(shopQuery)) == std::string::npos)
             continue;
         rows.push_back(std::move(r));
@@ -117,8 +128,9 @@ void GameApp::shop(ImVec2 at, ImVec2 size) {
                 displayCard(id, pos, ImVec2(w, h),
                             shopSelected == id || (ImGui::IsItemFocused() && ImGui::GetIO().NavVisible), -1,
                             MaterialSlot::gridSlot(material++));
-                text(pos + ImVec2(0, h + 9 * scale), std::to_string(number(entry, "price")) + " gold", 18,
-                     palette().ink);
+                text(pos + ImVec2(0, h + 9 * scale),
+                     trFmt("common.goldAmount", "{amount} gold", {{"amount", std::to_string(number(entry, "price"))}}),
+                     18, palette().ink);
                 text(pos + ImVec2(w - 57 * scale, h + 9 * scale), "×" + std::to_string(number(entry, "count")), 18,
                      palette().muted);
                 ImGui::PopID();
@@ -128,8 +140,9 @@ void GameApp::shop(ImVec2 at, ImVec2 size) {
         }
     if (rows.empty() && shopTab != 2)
         text(ImGui::GetCursorScreenPos() + ImVec2(12, 32) * scale,
-             shopTab == 1 && shopSurplus ? "No surplus cards. Choose All cards to see your collection."
-                                         : "No cards match these filters.",
+             shopTab == 1 && shopSurplus
+                 ? trs("shop.noSurplus", "No surplus cards. Choose All cards to see your collection.")
+                 : trs("shop.noMatches", "No cards match these filters."),
              21, palette().muted, width - 24 * scale);
     gridFade(edges);
     ImGui::EndChild();
@@ -163,7 +176,7 @@ void GameApp::shop(ImVec2 at, ImVec2 size) {
     shopQuantity = std::clamp(shopQuantity, 1, max);
     if (max > 1) {
         const bool editable = !pendingCommand && !flag(s, "pending");
-        text(ImVec2(detail.x, y + 8 * scale), "Quantity", 18, palette().muted);
+        text(ImVec2(detail.x, y + 8 * scale), trs("shop.quantity", "Quantity"), 18, palette().muted);
         const auto controls = ImVec2(detail.x + right - 128 * scale, y);
         ImGui::PushItemFlag(ImGuiItemFlags_ButtonRepeat, true);
         if (button("quantity-less", "−", controls, ImVec2(34, 34) * scale, false, editable && shopQuantity > 1))
@@ -178,10 +191,10 @@ void GameApp::shop(ImVec2 at, ImVec2 size) {
     const bool sell = shopTab == 1;
     const int total = price * shopQuantity;
     const bool enough = number(s, sell ? "merchantGold" : "gold") >= total;
-    const auto action = std::string(sell           ? "Sell"
-                                    : shopTab == 2 ? "Buy back"
-                                                   : "Buy") +
-                        " · " + std::to_string(total) + " gold";
+    const auto action = (sell           ? trs("shop.sell", "Sell")
+                         : shopTab == 2 ? trs("shop.buyBack", "Buy back")
+                                        : trs("shop.buy", "Buy")) +
+                        " · " + trFmt("common.goldAmount", "{amount} gold", {{"amount", std::to_string(total)}});
     if (button("trade", action.c_str(), ImVec2(detail.x, y), ImVec2(right, 42 * scale), true,
                enough && !pendingCommand && !flag(s, "pending"))) {
         std::string warnings;
@@ -189,28 +202,30 @@ void GameApp::shop(ImVec2 at, ImVec2 size) {
         for (const auto& r : arrayMember(s, "sell"))
             if (number(r, "id") == shopSelected) owned = &r;
         if (sell && owned) {
-            if (number(*owned, "warnings") & 1) warnings += "This is a unique card.\n";
-            if (number(*owned, "warnings") & 2) warnings += "This copy is foil.\n";
+            if (number(*owned, "warnings") & 1) warnings += trs("shop.warn.unique", "This is a unique card.") + "\n";
+            if (number(*owned, "warnings") & 2) warnings += trs("shop.warn.foil", "This copy is foil.") + "\n";
             if (number(*owned, "count") - shopQuantity < number(*owned, "reserved"))
-                warnings += "This sale will leave an empty slot in a saved deck.\n";
+                warnings +=
+                    trs("shop.warn.emptyDeckSlot", "This sale will leave an empty slot in a saved deck.") + "\n";
             if (number(*owned, "lastHandAt") > 0 && shopQuantity >= number(*owned, "lastHandAt"))
-                warnings += "You won’t have enough cards for a game.";
+                warnings += trs("shop.warn.notEnoughCards", "You won’t have enough cards for a game.");
         }
         const auto args = std::string(sell           ? "sell"
                                       : shopTab == 2 ? "buyback"
                                                      : "buy") +
                           " " + std::to_string(shopSelected) + " " + std::to_string(shopQuantity);
         if (!warnings.empty())
-            confirm("Sell " + card.name + " for " + std::to_string(total) + " gold?", warnings, "shop", args + " 1",
-                    "Sell");
+            confirm(trFmt("shop.confirmSell", "Sell {card} for {amount} gold?",
+                          {{"card", card.name}, {"amount", std::to_string(total)}}),
+                    warnings, "shop", args + " 1", trs("shop.sell", "Sell"));
         else
             send("shop", args + " 0");
     }
     if (!enough || flag(s, "pending"))
         text(ImVec2(detail.x, y + 56 * scale),
-             flag(s, "pending") ? "Payment is pending. Reopen trading to retry."
-             : sell             ? "The merchant doesn't have enough gold."
-                                : "You don't have enough gold.",
+             flag(s, "pending") ? trs("shop.paymentPending", "Payment is pending. Reopen trading to retry.")
+             : sell             ? trs("shop.merchantShortGold", "The merchant doesn't have enough gold.")
+                                : trs("shop.playerShortGold", "You don't have enough gold."),
              18, palette().muted, right);
     // Under the gold totals, clear of the grid, the footer rule and the prompts.
     if (!label(s, "notice").empty())

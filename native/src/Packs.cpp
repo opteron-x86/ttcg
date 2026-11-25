@@ -23,9 +23,13 @@ float App::packStrip(ImVec2 at, float width) {
         draw->AddRectFilled(pos, pos + ImVec2(tile, height), IM_COL32(0, 0, 0, 46), 3 * scale);
         draw->AddRect(pos, pos + ImVec2(tile, height), palette().line, 3 * scale);
         fitImage(assets.pack(kind), pos + ImVec2(8, 4) * scale, ImVec2(46, 54) * scale);
-        text(pos + ImVec2(64, 9) * scale, packName(kind), 18, palette().ink);
-        text(pos + ImVec2(64, 34) * scale, std::to_string(collection.packs[kind]) + " unopened", 15, palette().muted);
-        if (button(kind ? "open-pack-tournament" : "open-pack", collection.busy ? "Opening…" : "Open",
+        text(pos + ImVec2(64, 9) * scale,
+             kind ? trs("pack.tournament", "Tournament pack") : trs("pack.standard", "Card pack"), 18, palette().ink);
+        text(pos + ImVec2(64, 34) * scale,
+             trFmt("pack.unopened", "{count} unopened", {{"count", std::to_string(collection.packs[kind])}}), 15,
+             palette().muted);
+        if (button(kind ? "open-pack-tournament" : "open-pack",
+                   collection.busy ? trc("pack.opening", "Opening…") : trc("pack.open", "Open"),
                    pos + ImVec2(tile - 104 * scale, 13 * scale), ImVec2(94, 36) * scale, true, enabled)) {
             soundCue("pack_open");
             request({{"action", "open-pack"}, {"kind", kind}});
@@ -58,8 +62,11 @@ void App::packModal() {
                               ((size.y - 202 * scale) / std::max(1, rows) - 38 * scale) * .75f}),
                 h = w / .75f;
     const float rowWidth = columns * w + (columns - 1) * gap;
-    text(at + ImVec2(size.x * .5f, 28 * scale), count == 8 ? "Starter cards" : packName(collection.revealKind), 32,
-         palette().accent, 0, true);
+    text(at + ImVec2(size.x * .5f, 28 * scale),
+         count == 8              ? trs("pack.starterCards", "Starter cards")
+         : collection.revealKind ? trs("pack.tournament", "Tournament pack")
+                                 : trs("pack.standard", "Card pack"),
+         32, palette().accent, 0, true);
     line(at + ImVec2(30, 77) * scale, at + ImVec2(size.x - 30 * scale, 77 * scale));
     const float rowY = at.y + 105 * scale;
     // Cards are dealt face down and turn over one at a time; rarer cards make the player wait a beat.
@@ -133,7 +140,8 @@ void App::packModal() {
             draw->AddRectFilled(p, p + ImVec2(w, h),
                                 (tone(c.rarity) & 0xffffff) | (ImU32(255 * .5f * flare * flare) << 24));
         if (shown)
-            text(p + ImVec2(w * .5f, h + 17 * scale), c.rarity + (foil ? " · Foil" : ""), 18,
+            text(p + ImVec2(w * .5f, h + 17 * scale),
+                 std::string(locale.rarity(c.rarity)) + (foil ? " · " + trs("card.foil", "Foil") : ""), 18,
                  rank > 0 ? rarityInk(c.rarity) : palette().muted, 0, true);
         fadeVertices(start, fade);
         ImGui::PopID();
@@ -141,9 +149,10 @@ void App::packModal() {
     const bool accept = ImGui::IsKeyPressed(ImGuiKey_Enter, false) || ImGui::IsKeyPressed(ImGuiKey_Space, false) ||
                         ImGui::IsKeyPressed(ImGuiKey_GamepadFaceDown, false);
     const bool back = !inspecting && backPressed();
-    const bool pressed = button("pack-continue", revealing ? "Reveal all" : "Continue",
-                                at + ImVec2((size.x - 180 * scale) * .5f, size.y - 66 * scale), ImVec2(180, 42) * scale,
-                                true, !collection.busy);
+    const bool pressed =
+        button("pack-continue", revealing ? trc("pack.revealAll", "Reveal all") : trc("common.continue", "Continue"),
+               at + ImVec2((size.x - 180 * scale) * .5f, size.y - 66 * scale), ImVec2(180, 42) * scale, true,
+               !collection.busy);
     if (revealing) {
         // Any confirmation turns the rest over at once.
         if (pressed || back || accept) revealedAt = ImGui::GetTime() - finished;

@@ -100,7 +100,8 @@ void App::framedCard(const CardView& c, Texture texture, ImVec2 at, ImVec2 size,
         if (face.groups) {
             std::string list;
             for (unsigned i = 0; i < ttcg::creatureGroups.size(); ++i)
-                if (c.groups & (1ull << i)) list += (list.empty() ? "" : " / ") + std::string(ttcg::creatureGroups[i]);
+                if (c.groups & (1ull << i))
+                    list += (list.empty() ? "" : " / ") + std::string(locale.group(ttcg::creatureGroups[i]));
             groupLines = nameLines(nameFont, list, groupPixels, size.x * .84f, 1);
             if (groupLines.size() > 2) groupLines.resize(2);
         }

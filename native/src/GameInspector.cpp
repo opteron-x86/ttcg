@@ -85,8 +85,10 @@ void GameApp::nativeInspector() {
     }
     for (int i = first; i < d->VtxBuffer.Size; ++i) d->VtxBuffer[i].pos = project(d->VtxBuffer[i].pos);
     const auto controls = [&](ImVec2 at) {
-        if (button("flip", "Turn over", at, ImVec2(132, 38) * scale)) turnTarget += std::numbers::pi_v<float>;
-        if (button("reset-art", "Reset", at + ImVec2(144, 0) * scale, ImVec2(96, 38) * scale)) turnTarget = pitch = 0;
+        if (button("flip", trc("inspector.turnOver", "Turn over"), at, ImVec2(132, 38) * scale))
+            turnTarget += std::numbers::pi_v<float>;
+        if (button("reset-art", trc("common.reset", "Reset"), at + ImVec2(144, 0) * scale, ImVec2(96, 38) * scale))
+            turnTarget = pitch = 0;
     };
     if (showTableDetails) {
         const float infoWidth = 262 * scale, metadataHeight = metadata(c, {}, infoWidth - 12 * scale, false);
@@ -103,13 +105,15 @@ void GameApp::nativeInspector() {
     // Prompts sit where the main window keeps its own.
     bool leave = false;
     const ImVec2 promptAt = origin + ImVec2(30 * scale, extent.y - 44 * scale);
-    keyPrompt("Esc", "360_B", "Close", promptAt, &leave, "close-art");
+    keyPrompt("Esc", "360_B", trc("common.close", "Close"), promptAt, &leave, "close-art");
     if (leave) {
         inspecting = false;
         ImGui::CloseCurrentPopup();
     }
     textRight(origin + ImVec2(extent.x - 30 * scale, extent.y - 38 * scale),
-              padPrompts ? "Right stick turns the card" : "Drag the card to turn it", 15, fade(palette().muted, .8f));
+              padPrompts ? trs("inspector.hintPad", "Right stick turns the card")
+                         : trs("inspector.hintMouse", "Drag the card to turn it"),
+              15, fade(palette().muted, .8f));
     const int selectedDisplay = selected + (selectedFoil ? collection.cards.size() : 0);
     const auto found = std::find(inspectionList.begin(), inspectionList.end(), selectedDisplay);
     if (found != inspectionList.end() && inspectionList.size() > 1) {

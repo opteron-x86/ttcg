@@ -51,14 +51,16 @@ void GameApp::matchAppearancePreview(ImVec2 at, ImVec2 size) {
     }
     if (sample < 0) return;
     const auto handAt = at + ImVec2(left, 76 * scale);
-    text(at + ImVec2(size.x * .5f, 0), "Hand", 18, palette().muted, 0, true);
+    text(at + ImVec2(size.x * .5f, 0), trs("settings.preview.hand", "Hand"), 18, palette().muted, 0, true);
     for (int owner = 0; owner < 2; ++owner) {
         const auto p = handAt + ImVec2(owner * (w + gap), 0);
-        text(p + ImVec2(w * .5f, -33 * scale), owner ? "Opponent" : "You", 18, controlColour(owner, true), 0, true);
+        text(p + ImVec2(w * .5f, -33 * scale), owner ? trs("common.opponent", "Opponent") : trs("common.you", "You"),
+             18, controlColour(owner, true), 0, true);
         card(sample, p, ImVec2(w, h), false, false, owner, MaterialSlot::appearance + owner, false, CardContext::Hand);
     }
     const auto boardAt = handAt + ImVec2(0, h + 82 * scale);
-    text(boardAt + ImVec2(w + gap * .5f, -39 * scale), "Board", 18, palette().muted, 0, true);
+    text(boardAt + ImVec2(w + gap * .5f, -39 * scale), trs("settings.preview.board", "Board"), 18, palette().muted, 0,
+         true);
     const auto material = number(member(state, "settings"), "boardSurface");
     boardSurface(material, boardAt - ImVec2(7, 7) * scale, ImVec2(2 * w + gap, h) + ImVec2(14, 14) * scale);
     card(sample, boardAt, ImVec2(w, h), false, false, 0, MaterialSlot::appearance + 2, false, CardContext::Board);
@@ -81,10 +83,12 @@ void GameApp::matchAppearancePreview(ImVec2 at, ImVec2 size) {
     for (int v = first; v < d->VtxBuffer.Size; ++v)
         d->VtxBuffer[v].pos.x = cardAt.x + w * .5f + (d->VtxBuffer[v].pos.x - cardAt.x - w * .5f) * fold;
     const auto controls = boardAt + ImVec2(0, h + 27 * scale);
-    if (button("preview-capture", previewOwner ? "Capture" : "Return", controls, ImVec2(2 * w + gap, 36 * scale), false,
-               previewCapturedAt < 0))
+    if (button("preview-capture",
+               previewOwner ? trc("settings.preview.capture", "Capture") : trc("settings.preview.return", "Return"),
+               controls, ImVec2(2 * w + gap, 36 * scale), false, previewCapturedAt < 0))
         previewCapturedAt = ImGui::GetTime();
-    if (button("preview-next-art", "Change card", controls + ImVec2(0, 48 * scale), ImVec2(2 * w + gap, 36 * scale))) {
+    if (button("preview-next-art", trc("settings.preview.changeCard", "Change card"), controls + ImVec2(0, 48 * scale),
+               ImVec2(2 * w + gap, 36 * scale))) {
         for (int i = 0; i < int(collection.cards.size()); ++i) {
             selected = (sample + 1 + i) % int(collection.cards.size());
             if (known(selected)) break;
@@ -97,22 +101,25 @@ void GameApp::settings(ImVec2 at, ImVec2 size) {
     const float nav = AlbumLayout::navigation * scale, gap = AlbumLayout::gap * scale;
     const bool developer = flag(dev, "enabled");
     if (settingsPage == 3 && !developer) settingsPage = 0;
-    const char* names[]{"Appearance", "Controls", "Gameplay", "Developer"};
+    const char* pageIDs[]{"Appearance", "Controls", "Gameplay", "Developer"};
+    const std::string pageTitles[]{trs("settings.tab.appearance", "Appearance"),
+                                   trs("settings.tab.controls", "Controls"), trs("settings.tab.gameplay", "Gameplay"),
+                                   trs("settings.tab.developer", "Developer")};
     for (int i = 0; i < (developer ? 4 : 3); ++i)
-        if (chapter(names[i], names[i], at + ImVec2(0, i * 47 * scale), ImVec2(nav - 20 * scale, 43 * scale),
+        if (chapter(pageIDs[i], pageTitles[i], at + ImVec2(0, i * 47 * scale), ImVec2(nav - 20 * scale, 43 * scale),
                     settingsPage == i))
             settingsPage = i;
     line(at + ImVec2(nav + gap / 2, 0), at + ImVec2(nav + gap / 2, size.y));
     const float preview = settingsPage == 0 ? AlbumLayout::preview * scale : 0;
     const float area = size.x - nav - gap - (preview ? preview + gap : 0);
     const auto origin = at + ImVec2(nav + gap, 0);
-    text(origin, names[settingsPage], 32, palette().ink);
+    text(origin, pageTitles[settingsPage], 32, palette().ink);
     if (settingsPage == 0) {
-        if (sectionTab("appearance-general", "General", origin + ImVec2(area - 198 * scale, 0), ImVec2(90, 40) * scale,
-                       appearancePage == 0))
+        if (sectionTab("appearance-general", trs("settings.appearance.general", "General"),
+                       origin + ImVec2(area - 198 * scale, 0), ImVec2(90, 40) * scale, appearancePage == 0))
             appearancePage = 0;
-        if (sectionTab("appearance-match", "Match", origin + ImVec2(area - 98 * scale, 0), ImVec2(90, 40) * scale,
-                       appearancePage == 1))
+        if (sectionTab("appearance-match", trs("settings.appearance.match", "Match"),
+                       origin + ImVec2(area - 98 * scale, 0), ImVec2(90, 40) * scale, appearancePage == 1))
             appearancePage = 1;
     }
     ImGui::SetCursorScreenPos(origin + ImVec2(0, 63) * scale);
@@ -132,12 +139,12 @@ void GameApp::settings(ImVec2 at, ImVec2 size) {
         textBlock(title, width, 21, palette().accent);
         ImGui::Dummy(ImVec2(0, 16 * scale));
     };
-    const auto toggle = [&](const char* name, const char* key, const char* json, const char* off = "Off") {
+    const auto toggle = [&](const char* name, const char* key, const char* json, const char* off = nullptr) {
         bool v = valueOf(json) != 0;
         const auto p = ImGui::GetCursorScreenPos();
         text(p + ImVec2(0, 9) * scale, name, 18, palette().ink, width - 115 * scale);
-        if (button(key, v ? "On" : off, p + ImVec2(width - 68 * scale, 0), ImVec2(68, 36) * scale, v,
-                   !pendingCommand && !capturing()))
+        if (button(key, v ? trc("common.on", "On") : (off ? off : trc("common.off", "Off")),
+                   p + ImVec2(width - 68 * scale, 0), ImVec2(68, 36) * scale, v, !pendingCommand && !capturing()))
             send("settings", std::string(key) + " " + (v ? "0" : "1"));
         ImGui::SetCursorScreenPos(p + ImVec2(0, 58) * scale);
         ImGui::Dummy(ImVec2(width, 0));
@@ -185,19 +192,32 @@ void GameApp::settings(ImVec2 at, ImVec2 size) {
         ImGui::Dummy(ImVec2(width, 0));
     };
     if (settingsPage == 0 && appearancePage == 0) {
+        {
+            std::vector<std::string> langCodes{"auto"};
+            std::vector<std::string> langLabels{trs("settings.language.auto", "Auto (Skyrim)")};
+            int langChoice = 0;
+            const std::string requestedLang = ttcg::normalizeLocaleCode(label(s, "language", "auto"));
+            for (const auto& info : locale.available()) {
+                langCodes.push_back(info.code);
+                langLabels.push_back(info.nativeName.empty() ? info.name : info.nativeName);
+                if (requestedLang == info.code) langChoice = int(langCodes.size()) - 1;
+            }
+            if (combo("language", trc("settings.language.label", "Language"), langChoice, langLabels, width))
+                send("language", langCodes[langChoice]);
+        }
         const auto p = ImGui::GetCursorScreenPos();
         const int current = number(s, "windowSize", 90);
-        text(p + ImVec2(0, 8) * scale, "Fullscreen", 18, palette().ink);
-        if (button("fullscreen", current == 100 ? "On" : "Off", p + ImVec2(width - 68 * scale, 0),
-                   ImVec2(68, 36) * scale, current == 100))
+        text(p + ImVec2(0, 8) * scale, trs("settings.fullscreen", "Fullscreen"), 18, palette().ink);
+        if (button("fullscreen", current == 100 ? trc("common.on", "On") : trc("common.off", "Off"),
+                   p + ImVec2(width - 68 * scale, 0), ImVec2(68, 36) * scale, current == 100))
             send("settings", "window-size " + std::to_string(current == 100 ? 90 : 100));
         ImGui::SetCursorScreenPos(p + ImVec2(0, 58) * scale);
         ImGui::Dummy(ImVec2(width, 0));
         int sizeIndex = std::clamp((current - 60) / 5, 0, 8);
-        if (combo("window-size", "Window size", sizeIndex,
+        if (combo("window-size", trc("settings.windowSize", "Window size"), sizeIndex,
                   {"60%", "65%", "70%", "75%", "80%", "85%", "90%", "95%", "100%"}, width))
             send("settings", "window-size " + std::to_string(60 + 5 * sizeIndex));
-        heading("Theme");
+        heading(trc("settings.section.theme", "Theme"));
         // Retired themes are not offered; the default leads the list.
         std::vector<int> themeIndices{ttcg::defaultInterfaceTheme};
         for (int index = 0; index < ttcg::interfaceThemeCount; ++index)
@@ -206,57 +226,72 @@ void GameApp::settings(ImVec2 at, ImVec2 size) {
         std::vector<std::string> themeNames;
         for (int index : themeIndices) themeNames.emplace_back(ttcg::interfaceThemes[index].name);
         int themeChoice = int(std::find(themeIndices.begin(), themeIndices.end(), theme) - themeIndices.begin());
-        if (combo("theme", "Interface", themeChoice, themeNames, width))
+        if (combo("theme", trc("settings.interface", "Interface"), themeChoice, themeNames, width))
             send("settings", "theme " + std::to_string(themeIndices[themeChoice]));
-        select("Key prompts", "key-prompts", "keyPrompts", {"Automatic", "Skin style", "Installed icons"});
-        select("Game board", "board-surface", "boardSurface",
-               {"Theme default", "Plain", "Slate", "Felt", "Parchment", "Leather", "Walnut", "Dark slab"});
-        slider("Board texture", "board-texture", "boardTexture", 100, "%d%%");
-        heading("Fonts");
+        select(trc("settings.keyPrompts", "Key prompts"), "key-prompts", "keyPrompts",
+               {trs("settings.keyPrompts.auto", "Automatic"), trs("settings.keyPrompts.skin", "Skin style"),
+                trs("settings.keyPrompts.icons", "Installed icons")});
+        select(trc("settings.gameBoard", "Game board"), "board-surface", "boardSurface",
+               {trs("settings.board.default", "Theme default"), trs("settings.board.plain", "Plain"),
+                trs("settings.board.slate", "Slate"), trs("settings.board.felt", "Felt"),
+                trs("settings.board.parchment", "Parchment"), trs("settings.board.leather", "Leather"),
+                trs("settings.board.walnut", "Walnut"), trs("settings.board.slab", "Dark slab")});
+        slider(trc("settings.boardTexture", "Board texture"), "board-texture", "boardTexture", 100, "%d%%");
+        heading(trc("settings.section.fonts", "Fonts"));
         const auto skinFontName = skin().font == "lato"    ? "Lato"
                                   : skin().font == "serif" ? "Liberation Serif"
                                   : skin().font == "sans"  ? "Liberation Sans"
                                                            : "Jost";
-        const std::vector<std::string> fonts{std::string("Skin: ") + skinFontName, "Georgia", "Times New Roman",
-                                             "Arial", "Verdana"};
-        select("Interface", "interface-font", "interfaceFont", fonts);
-        select("Card names", "card-name-font", "cardNameFont", fonts);
-        select("Card values", "card-value-font", "cardValueFont", fonts);
-        heading("Card face");
-        select("Frame", "card-frame", "cardFrame", {"Medallions", "Borderless", "Printed"});
-        select("Values", "card-ranks", "rankLayout", {"Edge values", "Classic values"});
-        toggle("Card names", "card-names", "showCardNames");
-        toggle("Card groups", "card-groups", "showCardGroups");
+        const std::vector<std::string> fonts{trFmt("settings.font.skin", "Skin: {font}", {{"font", skinFontName}}),
+                                             "Georgia", "Times New Roman", "Arial", "Verdana"};
+        select(trc("settings.interface", "Interface"), "interface-font", "interfaceFont", fonts);
+        select(trc("settings.cardNames", "Card names"), "card-name-font", "cardNameFont", fonts);
+        select(trc("settings.cardValues", "Card values"), "card-value-font", "cardValueFont", fonts);
+        heading(trc("settings.section.cardFace", "Card face"));
+        select(trc("settings.frame", "Frame"), "card-frame", "cardFrame",
+               {trs("settings.frame.medallions", "Medallions"), trs("settings.frame.borderless", "Borderless"),
+                trs("settings.frame.printed", "Printed")});
+        select(trc("settings.values", "Values"), "card-ranks", "rankLayout",
+               {trs("settings.values.edge", "Edge values"), trs("settings.values.classic", "Classic values")});
+        toggle(trc("settings.cardNames", "Card names"), "card-names", "showCardNames");
+        toggle(trc("settings.cardGroups", "Card groups"), "card-groups", "showCardGroups");
         if (face.legacy())
-            select("Nameplate", "nameplate", "nameplateStyle", {"Shaded band", "Soft fade", "Printed on art"});
-        select("Lettering", "name-case", "nameCase", {"Skin: Title case", "Title case", "Uppercase"});
+            select(trc("settings.nameplate", "Nameplate"), "nameplate", "nameplateStyle",
+                   {trs("settings.nameplate.band", "Shaded band"), trs("settings.nameplate.fade", "Soft fade"),
+                    trs("settings.nameplate.art", "Printed on art")});
+        select(trc("settings.lettering", "Lettering"), "name-case", "nameCase",
+               {trs("settings.lettering.skinTitle", "Skin: Title case"), trs("settings.lettering.title", "Title case"),
+                trs("settings.lettering.upper", "Uppercase")});
         if (face.legacy()) {
-            heading("Card values");
-            slider("Shadow opacity", "rank-shadow-opacity", "rankShadowOpacity", 100, "%d%%");
-            slider("Shadow blur", "rank-shadow-blur", "rankShadowBlur", 8);
-            slider("Shadow offset", "rank-shadow-offset", "rankShadowOffset", 6);
-            toggle("Stroke", "rank-stroke", "rankStroke", "Skin");
+            heading(trc("settings.section.cardValues", "Card values"));
+            slider(trc("settings.shadowOpacity", "Shadow opacity"), "rank-shadow-opacity", "rankShadowOpacity", 100,
+                   "%d%%");
+            slider(trc("settings.shadowBlur", "Shadow blur"), "rank-shadow-blur", "rankShadowBlur", 8);
+            slider(trc("settings.shadowOffset", "Shadow offset"), "rank-shadow-offset", "rankShadowOffset", 6);
+            toggle(trc("settings.stroke", "Stroke"), "rank-stroke", "rankStroke", trc("settings.skin", "Skin"));
             if (valueOf("rankStroke"))
-                slider("Stroke weight", "rank-stroke-weight", "rankStrokeWeight", 30, "%.1f px", true);
+                slider(trc("settings.strokeWeight", "Stroke weight"), "rank-stroke-weight", "rankStrokeWeight", 30,
+                       "%.1f px", true);
             else
-                textBlock("Skin default: 1 px stroke.", width, 18, palette().muted);
-            if (action("Reset card values")) send("settings", "rank-finish-reset 0");
+                textBlock(trs("settings.strokeDefault", "Skin default: 1 px stroke."), width, 18, palette().muted);
+            if (action(trc("settings.resetCardValues", "Reset card values"))) send("settings", "rank-finish-reset 0");
         }
-        heading("Card back");
+        heading(trc("settings.section.cardBack", "Card back"));
         int i = 0;
         for (const auto& back : arrayMember(state, "cardBacks")) {
             const auto pos = ImGui::GetCursorScreenPos();
             ImGui::PushID(i++);
             if (chapter("back", label(back, "name"), pos + ImVec2(72 * scale, 0),
                         ImVec2(width - 72 * scale, 85 * scale), label(state, "cardBackID") == label(back, "id"),
-                        flag(back, "custom") ? "Custom" : ""))
+                        flag(back, "custom") ? trs("settings.custom", "Custom") : ""))
                 send("cardback", "select " + label(back, "id"));
             auto image = assets.get(label(back, "art"));
             ImGui::GetWindowDrawList()->AddImage(image.id, pos, pos + ImVec2(54, 72) * scale);
             ImGui::PopID();
         }
-        if (action("Refresh card backs")) send("cardback", "refresh");
-        textBlock("Add custom images to the card backs folder, then refresh.", width, 18);
+        if (action(trc("settings.refreshCardBacks", "Refresh card backs"))) send("cardback", "refresh");
+        textBlock(trs("settings.cardBacksHint", "Add custom images to the card backs folder, then refresh."), width,
+                  18);
         if (!label(s, "cardBackNotice").empty()) textBlock(label(s, "cardBackNotice"), width, 18, palette().accent);
     } else if (settingsPage == 0) {
         textBlock("Opponent artwork", width, 21, palette().accent);
@@ -383,34 +418,43 @@ void GameApp::settings(ImVec2 at, ImVec2 size) {
             if (!blocked.empty()) textBlock(blocked, width, 18, palette().accent);
             heading("Gameplay");
         }
-        toggle("Tessera games", "games", "gamesEnabled");
-        textBlock("Disables Tessera games. The album is still available.", width, 18);
-        toggle("Show captures before playing", "capture-preview", "capturePreview");
-        textBlock("With a card chosen, the board marks the cards it would capture on each square.", width, 18);
-        heading("Audio");
-        toggle("Sound effects", "sfx-enabled", "sfxEnabled");
-        textBlock("Tactile card flips, pack reveals, shop coins and interface cues.", width, 18);
-        slider("Music volume", "music-volume", "musicVolume", 100, "%d%%");
+        toggle(trc("settings.tesseraGames", "Tessera games"), "games", "gamesEnabled");
+        textBlock(trs("settings.tesseraGamesHint", "Disables Tessera games. The album is still available."), width, 18);
+        toggle(trc("settings.capturePreview", "Show captures before playing"), "capture-preview", "capturePreview");
+        textBlock(trs("settings.capturePreviewHint",
+                      "With a card chosen, the board marks the cards it would capture on each square."),
+                  width, 18);
+        heading(trc("settings.section.audio", "Audio"));
+        toggle(trc("settings.soundEffects", "Sound effects"), "sfx-enabled", "sfxEnabled");
+        textBlock(trs("settings.soundEffectsHint", "Tactile card flips, pack reveals, shop coins and interface cues."),
+                  width, 18);
+        slider(trc("settings.musicVolume", "Music volume"), "music-volume", "musicVolume", 100, "%d%%");
         if (const auto packs = label(s, "merchantPacks"); !packs.empty()) {
-            heading("Merchant packs");
+            heading(trc("settings.section.merchantPacks", "Merchant packs"));
             textBlock(packs, width, 18, palette().accent);
         }
-        heading("Modded players");
-        select("Residents", "residents", "residents", {"Disabled", "Some residents", "All eligible residents"});
-        toggle("Only vanilla voices", "vanilla-voices", "vanillaVoicesOnly");
-        textBlock("Authored opponents can use their own voices.", width, 18);
-        heading("Add a player");
-        textBlock(label(s, "residentCandidate", "Look at an eligible NPC before opening the album."), width, 18);
-        if (button("add-resident", "Add player", ImGui::GetCursorScreenPos(), ImVec2(200, 40) * scale, false,
-                   flag(s, "canAddResident") && !pendingCommand))
+        heading(trc("settings.section.moddedPlayers", "Modded players"));
+        select(trc("settings.residents", "Residents"), "residents", "residents",
+               {trs("settings.residents.off", "Disabled"), trs("settings.residents.some", "Some residents"),
+                trs("settings.residents.all", "All eligible residents")});
+        toggle(trc("settings.vanillaVoices", "Only vanilla voices"), "vanilla-voices", "vanillaVoicesOnly");
+        textBlock(trs("settings.vanillaVoicesHint", "Authored opponents can use their own voices."), width, 18);
+        heading(trc("settings.section.addPlayer", "Add a player"));
+        textBlock(label(s, "residentCandidate",
+                        trs("settings.addPlayerHint", "Look at an eligible NPC before opening the album.")),
+                  width, 18);
+        if (button("add-resident", trc("settings.addPlayer", "Add player"), ImGui::GetCursorScreenPos(),
+                   ImVec2(200, 40) * scale, false, flag(s, "canAddResident") && !pendingCommand))
             send("npc-add");
-        heading("World pause");
-        toggle("Pause in album", "pause-album", "pauseWorldInAlbum");
-        heading("Experimental");
-        textBlock("Unpaused games can be interrupted when the opponent moves or enters a scene.", width, 18);
-        toggle("Pause in shops", "pause-shop", "pauseWorldInShops");
-        toggle("Pause in match setup", "pause-setup", "pauseWorldInMatchSetup");
-        toggle("Pause in match", "pause-match", "pauseWorldDuringMatches");
+        heading(trc("settings.section.worldPause", "World pause"));
+        toggle(trc("settings.pauseAlbum", "Pause in album"), "pause-album", "pauseWorldInAlbum");
+        heading(trc("settings.section.experimental", "Experimental"));
+        textBlock(trs("settings.worldPauseHint",
+                      "Unpaused games can be interrupted when the opponent moves or enters a scene."),
+                  width, 18);
+        toggle(trc("settings.pauseShops", "Pause in shops"), "pause-shop", "pauseWorldInShops");
+        toggle(trc("settings.pauseSetup", "Pause in match setup"), "pause-setup", "pauseWorldInMatchSetup");
+        toggle(trc("settings.pauseMatch", "Pause in match"), "pause-match", "pauseWorldDuringMatches");
     } else {
         const auto devToggle = [&](const char* name, const char* command, const char* json) {
             const auto p = ImGui::GetCursorScreenPos();
@@ -531,7 +575,9 @@ void GameApp::settings(ImVec2 at, ImVec2 size) {
         if (button("previous-preview", "←", buttons, ImVec2(35, 36) * scale)) step(-1);
         if (button("next-preview", "→", buttons + ImVec2(w - 35 * scale, 0), ImVec2(35, 36) * scale)) step(1);
         text(buttons + ImVec2(w / 2, 0), collection.cards[selected].name, 18, palette().muted, w - 90 * scale, true);
-        if (button("turn-preview", previewBack ? "Show front" : "Show back",
+        if (button("turn-preview",
+                   previewBack ? trc("settings.preview.showFront", "Show front")
+                               : trc("settings.preview.showBack", "Show back"),
                    buttons + ImVec2((w - 145 * scale) / 2, 58 * scale), ImVec2(145, 38) * scale))
             previewBack = !previewBack;
     }

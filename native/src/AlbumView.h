@@ -18,6 +18,7 @@ struct CardView {
     std::array<int, 2> owned{};
     std::array<bool, 2> known{};
     std::string setKey;
+    std::string englishName;
 };
 inline std::vector<CardView> baseCatalog() {
     std::vector<CardView> result;

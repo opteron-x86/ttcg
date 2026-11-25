@@ -47,6 +47,7 @@ void publish() {
             ",\"canAddResident\":" + (canEnroll ? "true" : "false");
     for (const auto& option : pauseOptions)
         data += "," + ttcg::quote(option.jsonKey) + ":" + (worldPauseSettings.*option.member ? "true" : "false");
+    data += ",\"language\":" + ttcg::quote(languagePreference) + ",\"skyrimLanguage\":" + ttcg::quote(skyrimLanguage);
     data += "}}";
     const auto& saved = campaign::savedMatch;
     data.pop_back();

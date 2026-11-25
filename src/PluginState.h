@@ -25,6 +25,7 @@
 #undef GetObject
 #endif
 #include "SkinDetection.h"
+#include "Localization.h"
 #include <fstream>
 #include "NativeCollection.h"
 #include "NativeCollectionAPI.h"
@@ -54,6 +55,8 @@ extern std::string bindingCapture, bindingNotice;
 extern std::string developmentNotice;
 extern std::string cardBackNotice;
 extern ttcg::WorldPauseSettings worldPauseSettings;
+extern std::string languagePreference, skyrimLanguage;
+extern ttcg::Localizer backendLocale;
 extern std::string interfaceNotice;
 extern ttcg::WorldFocus worldFocus;
 extern ttcg::PresentationWait presentationWait;
@@ -93,6 +96,7 @@ void close(bool unwind = true);
 // PluginState.cpp
 void cancelPanelRequest();
 unsigned heldHotkeyModifiers();
+void reloadBackendLocale();
 
 // Music.cpp
 void playSound(const char* editorID);

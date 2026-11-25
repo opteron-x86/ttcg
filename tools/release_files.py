@@ -32,6 +32,12 @@ def ui_files(root):
     for path in sorted((root / 'TesseraUI/skins').glob('*/*')):
         if path.is_file() and path.suffix in ('.json', '.png'):
             files[path.relative_to(root).as_posix()] = path
+    # Ship bundled localization templates (and any included language packs).
+    locale_root = root / 'TesseraUI/locale'
+    if locale_root.is_dir():
+        for path in sorted(locale_root.glob('*/*')):
+            if path.is_file() and path.suffix in ('.json', '.ttf', '.otf', '.ttc'):
+                files[path.relative_to(root).as_posix()] = path
     return files
 
 

@@ -89,6 +89,9 @@ Volume=100
 SoundEffects=1
 
 [Interface]
+; Interface language: auto follows Skyrim's sLanguage setting, or set a locale folder code
+; from Data\TesseraUI\locale\ (for example: en, fr, de, es, it, ru, pl, ja, zh-cn, ko).
+Language=auto
 ; Also available in Settings; changes apply immediately and persist across characters.
 ; 1 pauses the world in that screen; 0 keeps it running. All four default to 1.
 ; Album applies even when browsing or editing a deck from match setup.

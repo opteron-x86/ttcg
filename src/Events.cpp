@@ -309,6 +309,22 @@ void message(SKSE::MessagingInterface::Message* msg) {
         for (const auto& option : pauseOptions)
             worldPauseSettings.*option.member =
                 GetPrivateProfileIntW(L"Interface", option.iniKey, 1, settingsPath.c_str()) != 0;
+        skyrimLanguage = "ENGLISH";
+        if (auto* ini = RE::INISettingCollection::GetSingleton()) {
+            if (auto* setting = ini->GetSetting("sLanguage:General");
+                setting && setting->GetType() == RE::Setting::Type::kString && setting->GetString() &&
+                setting->GetString()[0] != '\0')
+                skyrimLanguage = setting->GetString();
+        }
+        wchar_t langBuf[64]{};
+        GetPrivateProfileStringW(L"Interface", L"Language", L"auto", langBuf, 64, settingsPath.c_str());
+        std::string langPref;
+        for (const auto* c = langBuf; *c; ++c)
+            if (*c <= 127) langPref.push_back(static_cast<char>(*c));
+        languagePreference = ttcg::normalizeLocaleCode(langPref);
+        reloadBackendLocale();
+        log::info("Localization: preference '{}', Skyrim '{}', active '{}'", languagePreference, skyrimLanguage,
+                  backendLocale.active());
         wchar_t back[4096]{};
         GetPrivateProfileStringW(L"Appearance", L"CardBack", L"mosaic", back, 4096, settingsPath.c_str());
         ttcg::cardBackPreference = ttcg::cardBackFromSetting(ttcg::artUTF8(std::filesystem::path(back)));

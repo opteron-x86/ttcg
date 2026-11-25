@@ -34,7 +34,10 @@ struct Filter {
             if (!c.available && !c.known[foil ? 1 : 0] && c.owned[foil ? 1 : 0] <= 0) return false;
             if ((finish == 1 && foil) || (finish == 2 && !foil)) return false;
         }
-        return text.empty() || lower(c.name).find(lower(text)) != std::string::npos;
+        if (text.empty()) return true;
+        const auto needle = lower(text);
+        return lower(c.name).find(needle) != std::string::npos ||
+               (!c.englishName.empty() && lower(c.englishName).find(needle) != std::string::npos);
     }
     std::vector<int> results(const std::vector<CardView>& cards, bool live = false) const {
         std::vector<int> out;

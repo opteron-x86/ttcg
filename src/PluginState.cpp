@@ -31,7 +31,12 @@ unsigned heldHotkeyModifiers() {
 std::string developmentNotice;
 std::string cardBackNotice;
 ttcg::WorldPauseSettings worldPauseSettings;
+std::string languagePreference = "auto", skyrimLanguage = "ENGLISH";
+ttcg::Localizer backendLocale;
 std::string interfaceNotice;
+void reloadBackendLocale() {
+    backendLocale.load(std::filesystem::absolute(L"Data"), languagePreference, skyrimLanguage);
+}
 ttcg::WorldFocus worldFocus;
 ttcg::PresentationWait presentationWait;
 bool panelMonitoring = false;

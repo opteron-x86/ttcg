@@ -13,13 +13,16 @@ bool GameApp::ruleRequestModal() {
         ruleAnswerPending = false;
         return false;
     }
+    const auto locRule = [&](unsigned bit) { return std::string(locale.ruleName(rulesLabel(bit, false))); };
     std::string copy =
-        offer ? "You brought " + rulesLabel(offer, false) + " from " + label(culture, "source") + ". Shall we try it?"
-              : "Can we play with " + rulesLabel(request, false) + "?";
+        offer ? trFmt("ruleRequest.brought", "You brought {rule} from {hold}. Shall we try it?",
+                      {{"rule", locRule(offer)}, {"hold", std::string(locale.hold(label(culture, "source")))}})
+              : trFmt("ruleRequest.playWith", "Can we play with {rule}?", {{"rule", locRule(request)}});
     if (offer) {
         if (const auto replaced = number(culture, "replaces"))
-            copy += " It replaces " + rulesLabel(replaced, false) + " for this game.";
-        copy += " If it catches on, local players may adopt it.";
+            copy +=
+                " " + trFmt("ruleRequest.replaces", "It replaces {rule} for this game.", {{"rule", locRule(replaced)}});
+        copy += " " + trs("ruleRequest.adoptHint", "If it catches on, local players may adopt it.");
     }
     const float width = 560 * scale, content = width - 64 * scale;
     const auto wrap = [&](const std::string& value, float pixels) {
@@ -73,21 +76,24 @@ bool GameApp::ruleRequestModal() {
             ruleAnswerPending = true;
         };
         const auto buttons = ImVec2(at.x + (width - 320 * scale) / 2, y + 28 * scale);
-        if (button("accept-rule", "Yes", buttons, ImVec2(150, 42) * scale, true, ready)) answer(true);
+        if (button("accept-rule", trc("common.yes", "Yes"), buttons, ImVec2(150, 42) * scale, true, ready))
+            answer(true);
         if (ImGui::IsWindowAppearing()) {
             ImGui::SetItemDefaultFocus();
             ImGui::SetNavCursorVisible(true);
         }
-        if (button("decline-rule", "No", buttons + ImVec2(170, 0) * scale, ImVec2(150, 42) * scale, false, ready))
+        if (button("decline-rule", trc("common.no", "No"), buttons + ImVec2(170, 0) * scale, ImVec2(150, 42) * scale,
+                   false, ready))
             answer(false);
         // Close the offer conversation on Escape.
         const bool back = escapeRequested || backPressed();
         escapeRequested = false;
         // Back leaves without an answer: declining is an answer, and ends the offer.
         bool leave = false;
-        const float promptWidth = keyPrompt("Esc", "360_B", "Leave without answering", ImVec2(-1e5f, -1e5f));
-        keyPrompt("Esc", "360_B", "Leave without answering",
-                  ImVec2(at.x + (width - promptWidth) / 2, buttons.y + 56 * scale), &leave, "leave-rule");
+        const char* leaveNoAnswer = trc("ruleRequest.leaveWithoutAnswering", "Leave without answering");
+        const float promptWidth = keyPrompt("Esc", "360_B", leaveNoAnswer, ImVec2(-1e5f, -1e5f));
+        keyPrompt("Esc", "360_B", leaveNoAnswer, ImVec2(at.x + (width - promptWidth) / 2, buttons.y + 56 * scale),
+                  &leave, "leave-rule");
         if ((back || leave) && ready) {
             send("close");
             ruleAnswerPending = true;
@@ -104,19 +110,23 @@ void GameApp::lobby(ImVec2 at, ImVec2 size) {
     const bool tournamentGame = number(c, "tournamentID") != 0, casual = flag(c, "practice");
     // Who you are facing, and how you have fared against them.
     text(at, label(state, "opponent"), 32, palette().ink);
-    auto subtitle = label(c, "hold") + " · " + (tournamentGame ? "Tournament" : label(c, "skill"));
+    const std::string holdText = label(c, "hold").empty() ? "" : std::string(locale.hold(label(c, "hold")));
+    const std::string roleText =
+        tournamentGame ? trs("lobby.tournament", "Tournament") : std::string(locale.skill(label(c, "skill")));
+    auto subtitle = holdText.empty() ? roleText : holdText + " · " + roleText;
     for (const auto& rival : arrayMember(c, "roster"))
         if (label(rival, "name") == label(state, "opponent") &&
             number(rival, "wins") + number(rival, "losses") + number(rival, "draws") > 0)
-            subtitle += " · " + std::to_string(number(rival, "wins")) + " W · " +
-                        std::to_string(number(rival, "losses")) + " L · " + std::to_string(number(rival, "draws")) +
-                        " D";
+            subtitle += " · " + trFmt("record.wld", "{w} W · {l} L · {d} D",
+                                      {{"w", std::to_string(number(rival, "wins"))},
+                                       {"l", std::to_string(number(rival, "losses"))},
+                                       {"d", std::to_string(number(rival, "draws"))}});
     text(at + ImVec2(0, 46) * scale, subtitle, 18, palette().muted, size.x);
     const float top = at.y + 92 * scale, footerY = at.y + size.y - 73 * scale;
     const float panel = std::min(400 * scale, size.x * .31f), gutter = 40 * scale, left = size.x - panel - gutter;
     // Left: the deck you will play.
     float y = top;
-    text(ImVec2(at.x, y + 7 * scale), "Deck", 18, palette().muted);
+    text(ImVec2(at.x, y + 7 * scale), trs("lobby.deck", "Deck"), 18, palette().muted);
     std::vector<std::string> decks;
     int active = 0;
     for (const auto& deck : collection.decks) {
@@ -126,7 +136,8 @@ void GameApp::lobby(ImVec2 at, ImVec2 size) {
     ImGui::SetCursorScreenPos(ImVec2(at.x + 55 * scale, y));
     if (select("##lobby-deck", active, decks, 295 * scale))
         request({{"action", "select"}, {"deckID", collection.decks[active].id}});
-    if (button("edit-deck", "Edit deck", ImVec2(at.x + left - 125 * scale, y), ImVec2(125, 38) * scale)) {
+    if (button("edit-deck", trc("lobby.editDeck", "Edit deck"), ImVec2(at.x + left - 125 * scale, y),
+               ImVec2(125, 38) * scale)) {
         tab = 1;
         send("browse", "album");
     }
@@ -167,7 +178,7 @@ void GameApp::lobby(ImVec2 at, ImVec2 size) {
     const ImVec2 terms(at.x + size.x - panel, top);
     const float edge = terms.x - gutter * .5f;
     skinRule(ImVec2(edge, top), ImVec2(edge, footerY - 14 * scale), .45f);
-    textCaps(terms + ImVec2(0, 8 * scale), "Rules of this game", 14, palette().muted, 1.6f);
+    textCaps(terms + ImVec2(0, 8 * scale), trs("lobby.rulesHeading", "Rules of this game"), 14, palette().muted, 1.6f);
     const int fixed = number(c, "fixedWager", -1),
               affordable = std::max(0, std::min({number(c, "gold"), number(c, "rivalGold"), number(c, "maxWager")}));
     if (fixed < 0 && (wager > affordable || !flag(c, "canStake"))) wager = 0;
@@ -183,7 +194,7 @@ void GameApp::lobby(ImVec2 at, ImVec2 size) {
     ImGui::EndChild();
     float ay = footerY - 14 * scale - actions + 12 * scale;
     if (stakes) {
-        textCaps(ImVec2(terms.x, ay + 11 * scale), "Wager", 14, palette().muted, 1.6f);
+        textCaps(ImVec2(terms.x, ay + 11 * scale), trs("lobby.wager", "Wager"), 14, palette().muted, 1.6f);
         if (fixed < 0 && number(c, "maxWager")) {
             std::vector<std::string> amounts;
             std::vector<int> values;
@@ -192,17 +203,21 @@ void GameApp::lobby(ImVec2 at, ImVec2 size) {
                 if (value <= affordable) {
                     if (wager == value) chosen = int(values.size());
                     values.push_back(value);
-                    amounts.push_back(std::to_string(value) + " gold");
+                    amounts.push_back(trFmt("common.goldAmount", "{amount} gold", {{"amount", std::to_string(value)}}));
                 }
             ImGui::SetCursorScreenPos(ImVec2(terms.x + panel - 150 * scale, ay));
             ImGui::BeginDisabled(!flag(c, "canStake"));
             if (select("##wager", chosen, amounts, 150 * scale)) wager = values[chosen];
             ImGui::EndDisabled();
         } else
-            textRight(ImVec2(terms.x + panel, ay + 8 * scale), fixed > 0 ? std::to_string(fixed) + " gold" : "None", 18,
-                      palette().ink);
-        textRight(ImVec2(terms.x + panel, ay + 44 * scale), "You carry " + std::to_string(number(c, "gold")) + " gold",
-                  15, palette().muted);
+            textRight(ImVec2(terms.x + panel, ay + 8 * scale),
+                      fixed > 0 ? trFmt("common.goldAmount", "{amount} gold", {{"amount", std::to_string(fixed)}})
+                                : trs("common.none", "None"),
+                      18, palette().ink);
+        textRight(
+            ImVec2(terms.x + panel, ay + 44 * scale),
+            trFmt("lobby.youCarryGold", "You carry {amount} gold", {{"amount", std::to_string(number(c, "gold"))}}), 15,
+            palette().muted);
         ay += 72 * scale;
     }
     const bool complete = std::all_of(collection.deck.begin(), collection.deck.end(), [](auto id) { return id != 0; });
@@ -226,25 +241,35 @@ void GameApp::lobby(ImVec2 at, ImVec2 size) {
         dl->AddRectFilled(bar, ImVec2(bar.x + std::max(3.f, 3.5f * scale), barEnd.y), tone, 2 * scale);
         if (isTournamentCap) {
             const int maxPower = number(tcap, "power"), maxLegs = number(tcap, "legendaries");
-            const std::string powerText = "Deck Power " + std::to_string(totalPower) + " / " + std::to_string(maxPower);
+            const std::string powerText =
+                trFmt("deck.powerCap", "Deck Power {power} / {cap}",
+                      {{"power", std::to_string(totalPower)}, {"cap", std::to_string(maxPower)}});
             text(bar + ImVec2(14 * scale, 8 * scale), powerText, 21, tone);
-            const std::string rightText = violation.empty()
-                                              ? label(tcap, "name") + " · Legendaries " + std::to_string(totalLegs) +
-                                                    "/" + std::to_string(maxLegs)
-                                              : violation;
+            const std::string rightText =
+                violation.empty() ? trFmt("deck.tournamentBudgetRight", "{circuit} · Legendaries {count}/{max}",
+                                          {{"circuit", std::string(locale.circuit(label(tcap, "name")))},
+                                           {"count", std::to_string(totalLegs)},
+                                           {"max", std::to_string(maxLegs)}})
+                                  : violation;
             textRight(ImVec2(barEnd.x - 14 * scale, bar.y + 11 * scale), fitted(rightText, 18, stripW * .56f), 18,
                       violation.empty() ? palette().muted : lossInk());
         } else {
-            text(bar + ImVec2(14 * scale, 8 * scale), "Deck Power " + std::to_string(totalPower), 21, tone);
+            text(bar + ImVec2(14 * scale, 8 * scale),
+                 trFmt("deck.power", "Deck Power {power}", {{"power", std::to_string(totalPower)}}), 21, tone);
             const auto cap0 = ttcg::tournamentDeckCap(0), cap1 = ttcg::tournamentDeckCap(1),
                        cap2 = ttcg::tournamentDeckCap(2);
-            const char* tierFit = totalPower <= cap0.power && totalLegs <= cap0.legendaries   ? "Regular legal"
-                                  : totalPower <= cap1.power && totalLegs <= cap1.legendaries ? "Invitational legal"
-                                  : totalPower <= cap2.power && totalLegs <= cap2.legendaries ? "Masters legal"
-                                                                                              : "Open play";
-            std::string rightText =
-                (totalLegs ? std::to_string(totalLegs) + (totalLegs == 1 ? " Legendary · " : " Legendaries · ") : "") +
-                std::string(tierFit);
+            const std::string tierFit =
+                totalPower <= cap0.power && totalLegs <= cap0.legendaries ? trs("deck.regularLegal", "Regular legal")
+                : totalPower <= cap1.power && totalLegs <= cap1.legendaries
+                    ? trs("deck.invitationalLegal", "Invitational legal")
+                : totalPower <= cap2.power && totalLegs <= cap2.legendaries ? trs("deck.mastersLegal", "Masters legal")
+                                                                            : trs("deck.openPlay", "Open play");
+            std::string rightText = (totalLegs ? (totalLegs == 1 ? trs("deck.oneLegendary", "1 Legendary")
+                                                                 : trFmt("deck.nLegendaries", "{count} Legendaries",
+                                                                         {{"count", std::to_string(totalLegs)}})) +
+                                                     " · "
+                                               : "") +
+                                    tierFit;
             textRight(ImVec2(barEnd.x - 14 * scale, bar.y + 11 * scale), fitted(rightText, 18, stripW * .58f), 18,
                       palette().muted);
         }
@@ -252,7 +277,9 @@ void GameApp::lobby(ImVec2 at, ImVec2 size) {
     const bool legalTournament = violation.empty();
     const bool ready = !pendingCommand && !offer && !number(c, "ruleRequest") &&
                        (!complete || !legalTournament || (flag(c, "canPlay") && fixed <= affordable));
-    const char* playLabel = !complete ? "Complete deck" : !legalTournament ? "Adjust deck" : "Play";
+    const char* playLabel = !complete          ? trc("lobby.completeDeck", "Complete deck")
+                            : !legalTournament ? trc("lobby.adjustDeck", "Adjust deck")
+                                               : trc("lobby.play", "Play");
     const bool play = button("play", playLabel, ImVec2(terms.x, ay), ImVec2(panel, 50 * scale), true, ready);
     preferFocus();
     if (play) {
@@ -268,43 +295,51 @@ void GameApp::lobby(ImVec2 at, ImVec2 size) {
         }
     }
     if (!ready && complete) {
-        auto reason = fixed > affordable ? "Not enough gold for this wager." : label(c, "playUnavailableReason");
+        auto reason = fixed > affordable ? trs("lobby.notEnoughGoldWager", "Not enough gold for this wager.")
+                                         : label(c, "playUnavailableReason");
         text(ImVec2(terms.x, ay + 56 * scale), reason, 15, palette().muted, panel);
     }
     const auto footer = ImVec2(at.x, footerY);
     line(footer, footer + ImVec2(size.x, 0));
-    if (button("album", "Album", footer + ImVec2(0, 23) * scale, ImVec2(95, 38) * scale)) {
+    if (button("album", trc("lobby.album", "Album"), footer + ImVec2(0, 23) * scale, ImVec2(95, 38) * scale)) {
         tab = 0;
         send("browse", "album");
     }
-    if (button("lobby-rules", "Rules", footer + ImVec2(105, 23) * scale, ImVec2(95, 38) * scale)) {
+    if (button("lobby-rules", trc("nav.rules", "Rules"), footer + ImVec2(105, 23) * scale, ImVec2(95, 38) * scale)) {
         showRuleReference = true;
         topic = "play";
         demoStep = 0;
         demoSelected = false;
     }
     if (flag(culture, "canAbolish")) {
-        if (button("abolish-menu", "Challenge a rule", footer + ImVec2(210, 23) * scale, ImVec2(165, 38) * scale))
+        if (button("abolish-menu", trc("lobby.challengeRule", "Challenge a rule"), footer + ImVec2(210, 23) * scale,
+                   ImVec2(165, 38) * scale))
             ImGui::OpenPopup("Abolish a rule");
         if (ImGui::BeginPopup("Abolish a rule")) {
             const unsigned allowed = number(culture, "abolishableRules");
             for (auto [bit, name] : ruleNames)
-                if (allowed & bit)
-                    if (ImGui::Selectable(name)) {
-                        confirm("Challenge " + std::string(name) + "?", "Win to try abolishing this rule in the hold.",
-                                "culture", "abolish " + std::to_string(bit), "Challenge");
+                if (allowed & bit) {
+                    const std::string locName(locale.ruleName(name));
+                    if (ImGui::Selectable((locName + "###abolish-" + std::to_string(bit)).c_str())) {
+                        confirm(trFmt("confirm.abolish.title", "Challenge {rule}?", {{"rule", locName}}),
+                                trs("confirm.abolish.body", "Win to try abolishing this rule in the hold."), "culture",
+                                "abolish " + std::to_string(bit), trs("lobby.challenge", "Challenge"));
                     }
+                }
             ImGui::EndPopup();
         }
     } else if (flag(culture, "expert") && flag(culture, "famous") && number(culture, "retryHours") > 0) {
         // A challenge, won or lost, closes the next one for seven days. Say when it opens.
         const int days = (number(culture, "retryHours") + 23) / 24;
         text(footer + ImVec2(210, 32) * scale,
-             "Rule challenges open again in " + std::to_string(days) + (days == 1 ? " day" : " days"), 15,
-             palette().muted);
+             days == 1 ? trs("lobby.ruleChallengeCooldownOne", "Rule challenges open again in 1 day")
+                       : trFmt("lobby.ruleChallengeCooldown", "Rule challenges open again in {days} days",
+                               {{"days", std::to_string(days)}}),
+             15, palette().muted);
     }
     if (number(c, "ruleLesson") || number(member(member(state, "settings"), "development"), "RuleLesson"))
-        if (button("lesson", "Practice rule", footer + ImVec2(390, 23) * scale, ImVec2(150, 38) * scale))
+        if (button("lesson", trc("lobby.practiceRule", "Practice rule"), footer + ImVec2(390, 23) * scale,
+                   ImVec2(150, 38) * scale))
             send("rule-lesson");
 }
 void GameApp::place(int hand, int square) {
@@ -333,20 +368,21 @@ void GameApp::groupModal() {
     if (ImGui::BeginPopupModal("Choose group", nullptr,
                                ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_AlwaysAutoResize | popupFlags())) {
         popupSurface();
-        textBlock(number(state, "rules") & 128 ? "Choose the Legion group" : "Choose the Decimation group", 400 * scale,
-                  26, palette().accent);
+        textBlock(number(state, "rules") & 128 ? trs("match.chooseLegionGroup", "Choose the Legion group")
+                                               : trs("match.chooseDecimationGroup", "Choose the Decimation group"),
+                  400 * scale, 26, palette().accent);
         ImGui::Dummy(ImVec2(0, 15 * scale));
         for (int g : groupChoices) {
             auto p = ImGui::GetCursorScreenPos();
-            if (button(("group" + std::to_string(g)).c_str(), ttcg::creatureGroups[g].data(), p,
-                       ImVec2(400, 40) * scale)) {
+            const std::string gName(locale.group(ttcg::creatureGroups[g]));
+            if (button(("group" + std::to_string(g)).c_str(), gName.c_str(), p, ImVec2(400, 40) * scale)) {
                 send("play", std::to_string(groupHand) + " " + std::to_string(groupSquare) + " " + std::to_string(g));
                 groupHand = -1;
                 ImGui::CloseCurrentPopup();
                 break;
             }
         }
-        if (action("Cancel") || backPressed()) {
+        if (action(trc("common.cancel", "Cancel")) || backPressed()) {
             groupHand = -1;
             ImGui::CloseCurrentPopup();
         }
@@ -502,7 +538,9 @@ std::pair<ImVec2, ImVec2> GameApp::table(const Json& data, ImVec2 at, ImVec2 siz
         const float firstGlow = !demo && animating && flag(state, "opening") && number(state, "turn") == player
                                     ? std::sin(std::numbers::pi_v<float> * std::clamp(firstProgress, 0.f, 1.f))
                                     : 0;
-        const auto name = player ? (demo ? "Opponent" : label(state, "opponent", "Opponent")) : "You";
+        const auto name = player ? (demo ? trs("common.opponent", "Opponent")
+                                         : label(state, "opponent", trs("common.opponent", "Opponent")))
+                                 : trs("common.you", "You");
         // A long name shrinks as far as the smallest text allowed, then is shortened.
         const float nameRoom = handArea - 86 * scale;
         const float nameSize =
@@ -625,8 +663,9 @@ std::pair<ImVec2, ImVec2> GameApp::table(const Json& data, ImVec2 at, ImVec2 siz
                             CardContext::Hand);
             }
             if (forced >= 0 && player == 0 && forced == h) {
-                const char* tag = number(data, "rules") & 512 ? "Order" : "Chaos";
-                const float tw = font()->CalcTextSizeA(15 * scale, 1e5f, 0, tag).x + 14 * scale;
+                const std::string tag = number(data, "rules") & 512 ? std::string(locale.ruleName("Order"))
+                                                                    : std::string(locale.ruleName("Chaos"));
+                const float tw = font()->CalcTextSizeA(15 * scale, 1e5f, 0, tag.c_str()).x + 14 * scale;
                 const ImVec2 tp(pos.x + (hw - tw) * .5f, pos.y - 24 * scale);
                 d->AddRectFilled(tp, tp + ImVec2(tw, 22 * scale), IM_COL32(10, 12, 12, 225), 11 * scale);
                 d->AddRect(tp, tp + ImVec2(tw, 22 * scale), palette().accent, 11 * scale, 0, std::max(1.f, scale));
@@ -900,16 +939,19 @@ void GameApp::matchPanel(ImVec2 at, ImVec2 size) {
     const auto foot = at + ImVec2(0, size.y - 24 * scale);
     // Whose move it is reads from the middle of the table, in that player's colour.
     const bool thinking = flag(state, "thinking"), yours = number(state, "turn") == 0;
-    const auto status = label(state, "phase") == "result" ? std::string()
-                        : thinking                        ? label(state, "opponent") + " is thinking…"
-                        : yours                           ? std::string("Your turn")
-                                                          : label(state, "opponent") + "’s turn";
+    const auto status =
+        label(state, "phase") == "result" ? std::string()
+        : thinking
+            ? trFmt("match.opponentThinking", "{opponent} is thinking…", {{"opponent", label(state, "opponent")}})
+        : yours ? trs("match.yourTurn", "Your turn")
+                : trFmt("match.opponentTurn", "{opponent}’s turn", {{"opponent", label(state, "opponent")}});
     if (!status.empty() && !presentation.pending(state))
         text(ImVec2(boardAt.x + boardSize.x * .5f, foot.y - 7 * scale), status, 21, controlColour(yours ? 0 : 1, true),
              0, true);
     const auto group = label(state, "activeGroup");
     if (!group.empty()) {
-        const std::string gLabel = group + " " + (number(state, "groupModifier") > 0 ? "+1" : "−1");
+        const std::string gLabel =
+            std::string(locale.group(group)) + " " + (number(state, "groupModifier") > 0 ? "+1" : "−1");
         const float gw = font()->CalcTextSizeA(18 * scale, 1e5f, 0, gLabel.c_str()).x + 20 * scale;
         const ImVec2 gp = foot + ImVec2(0, -6 * scale);
         auto* d = ImGui::GetWindowDrawList();
@@ -918,8 +960,8 @@ void GameApp::matchPanel(ImVec2 at, ImVec2 size) {
         d->AddRect(gp, gp + ImVec2(gw, 30 * scale), fade(gTone, .75f), 15 * scale, 0, std::max(1.2f, scale));
         text(gp + ImVec2(10 * scale, 4 * scale), gLabel, 18, gTone);
     }
-    if (button("reference", "Rules", foot + ImVec2(size.x - 100 * scale, -7 * scale), ImVec2(100, 32) * scale, false,
-               !presentation.pending(state))) {
+    if (button("reference", trc("nav.rules", "Rules"), foot + ImVec2(size.x - 100 * scale, -7 * scale),
+               ImVec2(100, 32) * scale, false, !presentation.pending(state))) {
         showRuleReference = true;
         demoStep = 0;
     }
@@ -931,14 +973,16 @@ void GameApp::matchPanel(ImVec2 at, ImVec2 size) {
     if (flag(state, "opening")) {
         const double swap = itemNumber(member(state, "swapped"), 0) >= 0 && number(state, "redeals") == 0 ? 2.2 : 0;
         if (elapsed < swap) {
-            callout = "Swap";
+            callout = std::string(locale.ruleName("Swap"));
             duration = swap;
         } else if (elapsed < swap + 1.15) {
             drawStarter(ImGui::GetWindowDrawList(), boardAt, boardSize, scale, float((elapsed - swap) / 1.15),
                         number(state, "turn"));
             return;
         } else {
-            callout = number(state, "turn") == 0 ? "You start" : label(state, "opponent") + " starts";
+            callout = number(state, "turn") == 0 ? trs("match.youStart", "You start")
+                                                 : trFmt("match.opponentStarts", "{opponent} starts",
+                                                         {{"opponent", label(state, "opponent")}});
             tone = "first";
             start = swap + 1.15;
             duration = 1.1;
@@ -948,24 +992,28 @@ void GameApp::matchPanel(ImVec2 at, ImVec2 size) {
             const auto& s = state["stages"][i];
             if (elapsed >= presentation.stageStarts[i] && elapsed < presentation.stageStarts[i] + .76 &&
                 !label(s, "label").empty()) {
-                callout = label(s, "label");
+                const auto rawLabel = label(s, "label");
+                callout = std::string(locale.ruleName(rawLabel));
                 start = presentation.stageStarts[i];
-                tone = callout == "Combo" ? "combo"
-                       : callout.find("Legion") != std::string::npos || callout.find("Decimation") != std::string::npos
-                           ? "group"
-                           : "rule";
+                tone =
+                    rawLabel == "Combo" ? "combo"
+                    : rawLabel.find("Legion") != std::string::npos || rawLabel.find("Decimation") != std::string::npos
+                        ? "group"
+                        : "rule";
             }
         }
         const double stagesEnd = presentation.duration - (flag(state, "suddenDeath") ? 1.6 : 0) -
                                  (label(state, "phase") == "result" ? 1.8 : 0);
         if (flag(state, "suddenDeath") && elapsed >= stagesEnd) {
-            callout = "Sudden Death";
+            callout = std::string(locale.ruleName("Sudden Death"));
             start = stagesEnd;
             duration = 1.6;
         }
         if (label(state, "phase") == "result" && elapsed >= presentation.duration - 1.8) {
             const int yours = itemNumber(member(state, "score"), 0), theirs = itemNumber(member(state, "score"), 1);
-            callout = yours == theirs ? "Draw" : yours > theirs ? "You Win!" : "You Lose";
+            callout = yours == theirs  ? trs("match.draw", "Draw")
+                      : yours > theirs ? trs("match.youWin", "You Win!")
+                                       : trs("match.youLose", "You Lose");
             tone = yours == theirs ? "draw" : yours > theirs ? "win" : "lose";
             start = presentation.duration - 1.8;
             duration = 1.8;

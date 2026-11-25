@@ -85,7 +85,8 @@ inline std::string tournamentsJson(const CollectionSave& s, unsigned hour, unsig
     return out + std::format("],\"activeEntry\":{},\"notification\":{}}}", tournamentEntryActive(s) ? "true" : "false",
                              tournamentNotice(s, currentHold, hour));
 }
-inline std::string trophyHoldersJson(const CollectionSave& s) {
+template <class ResolveHolder>
+inline std::string trophyHoldersJson(const CollectionSave& s, ResolveHolder&& resolveHolder) {
     std::string out = "[";
     bool first = true;
     for (const auto& [key, stock] : s.opponents) {
@@ -97,6 +98,7 @@ inline std::string trophyHoldersJson(const CollectionSave& s) {
             }
         if (idx < 0 || s.deadPlayers.contains(opponents[idx].base)) continue;
         const auto& p = opponents[idx];
+        const std::string holderName = resolveHolder(p.base, p.name);
         for (auto [id, n] : stock) {
             if (n <= 0) continue;
             const int ci = cardIndex(id);
@@ -105,10 +107,13 @@ inline std::string trophyHoldersJson(const CollectionSave& s) {
             first = false;
             out += std::format(
                 "{{\"card\":{},\"cardName\":{},\"tier\":{},\"holder\":{},\"base\":{},\"hold\":{},\"location\":{}}}",
-                displayIndex(id), quote(cards[ci].name), cards[ci].tier, quote(p.name), p.base,
+                displayIndex(id), quote(cards[ci].name), cards[ci].tier, quote(holderName), p.base,
                 quote(p.traveller ? "Travellers" : holdName(p.hold)), quote(p.location));
         }
     }
     return out + ']';
+}
+inline std::string trophyHoldersJson(const CollectionSave& s) {
+    return trophyHoldersJson(s, [](std::uint32_t, const char* fallback) { return std::string(fallback); });
 }
 }

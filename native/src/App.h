@@ -3,6 +3,7 @@
 #include "Model.h"
 #include "MatchAppearance.h"
 #include "InterfaceTheme.h"
+#include "Localization.h"
 #include "Surface.h"
 #include "NavItems.h"
 #include <array>
@@ -66,6 +67,18 @@ protected:
     Renderer& renderer;
     Options options;
     Assets assets;
+    ttcg::Localizer locale;
+    std::string_view tr(std::string_view key, std::string_view fallback) const { return locale.tr(key, fallback); }
+    const char* trc(std::string_view key, const char* fallback) const { return locale.trc(key, fallback); }
+    std::string trs(std::string_view key, std::string_view fallback) const {
+        return std::string(locale.tr(key, fallback));
+    }
+    std::string trFmt(std::string_view key, std::string_view fallback,
+                      std::initializer_list<std::pair<std::string_view, std::string>> args) const {
+        return locale.fmt(key, fallback, args);
+    }
+    void mergeScriptFallbackFonts();
+    void applyCardLocalization(std::vector<CardView>& cards) const;
     ImFont *serif = nullptr, *sans = nullptr, *bold = nullptr, *jost = nullptr, *jostBold = nullptr, *lato = nullptr;
     std::array<Skin, ttcg::interfaceThemeCount> skins{};
     bool padPrompts = false;
