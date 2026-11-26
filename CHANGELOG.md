@@ -1,7 +1,18 @@
 # Changelog
 
-## Unreleased
+## 0.35.0
 
+- Added full drop-in localization support (`TesseraUI/locale/<code>/`) with a Language selector in Settings > Appearance, automatic Skyrim `sLanguage` detection, live localized NPC names, custom locale font support, and CJK/Cyrillic/Greek/Vietnamese fallback font rendering.
+- Restored distinct starting hold rules across Skyrim (e.g. Whiterun Open/One, Windhelm Legion, Solitude Same/Plus/All, Winterhold Affinity, Riften Sudden Death, Markarth Ascension) that drift organically over time without reverting.
+- Added tournament deck power caps (Regular `<= 105`, Invitational `<= 165`, Masters `<= 225`) with live power readouts in the Deck Editor and Pre-Game Lobby, and balanced opponent tournament decks to match.
+- Improved tournament pacing: Regular tournaments now cycle every 10–15 days per hold, remain open for 5 days, allow up to 5 concurrent active Regulars, and asking any innkeeper reveals all active Regulars across holds. Invitational repeats every 14–21 days; Masters every 30–45 days.
+- Expanded Specialist Card Dealers to four merchants (Revyn Sadri, Sayma, Enthir, and Fethis Alor), each stocking a guaranteed high-tier **Featured** single (Rare/Epic at your unlocked tier cap with a 10% foil chance).
+- Added a one-click **Auto** deck builder in the Deck Editor with presets for Max Power, Regular/Invitational/Masters budgets, Reverse, Best Group Synergy, and Best Affinity Synergy.
+- Added tactile UI, card, shop, and pack-opening sound effects plus an independent match music volume slider (`[Audio] Volume` and `SoundEffects`) in Settings > Gameplay.
+- Added visual board indicators for **Same Wall** (gold `A` medallions along outer board rails) and **Vanguard** (gold shield crest on the active Vanguard card).
+- Upgraded higher-tier AI search, including deeper lookahead and exact endgame solving.
+- Lowered Rule Culture abolition requirements to **Respected** rank with a **3-day** cooldown, and softened daily challenge refusal chances for repeat matches.
+- Cleaned up match and post-game UI: removed cluttered card hover tooltips and redundant lobby/trade labels, collapsed legacy Borderless value-finish controls behind an **Advanced frame styling** toggle in Settings > Appearance, and fixed Belethor's shop/pack stocking and DX11 rendering edge cases.
 - Controller focus moves to the control in the direction pressed, on every page and dialog. Arrow keys move the same way.
 - Fixed the D-pad not reaching the deck slots and deck buttons from the deck editor's card grid.
 - Fixed the D-pad not reaching the shop's Buy, Sell and Buy back buttons.
