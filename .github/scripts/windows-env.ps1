@@ -4,7 +4,13 @@ $installation = & $vswhere -latest -products '*' -requires Microsoft.VisualStudi
 if (-not $installation) { throw 'Visual Studio C++ tools were not found' }
 Import-Module "$installation/Common7/Tools/Microsoft.VisualStudio.DevShell.dll"
 Enter-VsDevShell -VsInstallPath $installation -SkipAutomaticLocation -DevCmdArguments '-arch=x64 -host_arch=x64'
-$env:PATH = "C:/Program Files/LLVM/bin;$env:PATH"
+$llvmCandidates = @("$installation/VC/Tools/Llvm/x64/bin", 'C:/Program Files/LLVM/bin') | Where-Object { Test-Path "$_/clang-cl.exe" }
+$bestLlvm = $llvmCandidates | Sort-Object -Descending {
+    $line = (& "$_/clang-cl.exe" --version | Select-Object -First 1)
+    if ($line -match '(\d+)\.(\d+)\.(\d+)') { [version]"$($Matches[1]).$($Matches[2]).$($Matches[3])" } else { [version]'0.0.0' }
+} | Select-Object -First 1
+if (-not $bestLlvm) { throw 'clang-cl.exe was not found' }
+$env:PATH = "$bestLlvm;$env:PATH"
 foreach ($name in @('PATH', 'INCLUDE', 'LIB', 'LIBPATH', 'VSINSTALLDIR', 'VCToolsInstallDir', 'WindowsSdkDir', 'WindowsSDKVersion')) {
     $value = [Environment]::GetEnvironmentVariable($name)
     if ($value) { "$name=$value" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8 }
